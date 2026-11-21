@@ -9,6 +9,7 @@ BOOT	08804000	SYSDIR/BOOT.BIN	BOOT
 rel_title	08EFCA00	USRDIR/gmodule/rel_title.prx	rel_title
 rel_story	08EFCA00	USRDIR/gmodule/rel_story.prx	rel_story
 rel_duel_mgr	08EFCA00	USRDIR/gmodule/rel_duel_mgr.prx	rel_duel_mgr
+rel_duel_mgr	08E89200	USRDIR/gmodule/rel_duel_mgr.prx	rel_duel_mgr
 rel_field	091C4600	USRDIR/gmodule/rel_field.prx	rel_field
 rel_shop	091C4600	USRDIR/gmodule/rel_shop.prx	rel_shop
 rel_duel_draw	09A15300	USRDIR/gmodule/rel_duel_draw.prx	rel_duel_draw

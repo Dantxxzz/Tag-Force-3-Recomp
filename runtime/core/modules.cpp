@@ -120,6 +120,7 @@ uint32_t module_load(const char *path_in, bool *ok) {
         fprintf(stderr, "[modulo] %s: nenhuma base recompilada livre (tentadas:", cands[0]->iso_path);
         for (auto *cg : cands) fprintf(stderr, " 0x%08x", cg->base);
         fprintf(stderr, "). O alocador poria em 0x%08x: acrescente essa base em tools/translator/modules.tsv e regenere.\n", sug);
+        static int dumps = 0; if (dumps++ < 1) { extern void k_dump_blocks(void); fprintf(stderr, "[mem] tamanho pedido %08x; mapa:\n", cands[0]->memsz); k_dump_blocks(); }
         return 0x800200d9u;
     }
     if (!g && parse_lbn_path(p, &want_lba, &want_size)) {

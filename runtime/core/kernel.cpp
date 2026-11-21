@@ -54,6 +54,15 @@ uint32_t k_alloc(uint32_t size, int type, uint32_t addr, const char *name) {
     if (type != 2) memset(g_mem + at, 0, size);
     return at;
 }
+void k_dump_blocks(void) {   /* mapa da memoria do usuario (blocos ocupados e buracos), para escolher bases de modulos */
+    uint32_t s = USER_BASE;
+    for (auto &b : g_blocks) {
+        if (b.start > s) fprintf(stderr, "[mem]   livre   %08x-%08x (%6u KB)\n", s, b.start, (b.start - s) >> 10);
+        fprintf(stderr, "[mem]   ocupado %08x-%08x (%6u KB) %s\n", b.start, b.start + b.size, b.size >> 10, b.name.c_str());
+        s = std::max(s, b.start + b.size);
+    }
+    if (USER_END > s) fprintf(stderr, "[mem]   livre   %08x-%08x (%6u KB)\n", s, USER_END, (USER_END - s) >> 10);
+}
 bool k_region_free(uint32_t start, uint32_t size) { return region_free(start, (size + 0xff) & ~0xffu); }
 uint32_t k_probe_low(uint32_t size) {   /* onde uma alocacao LOW cairia agora (sem alocar) */
     size = (size + 0xff) & ~0xffu; uint32_t s = USER_BASE;
