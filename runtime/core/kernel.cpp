@@ -233,6 +233,7 @@ static uint32_t timeout_of(uint32_t ptr, bool &has) { has = ptr != 0; return has
 
 /* ------------------------------------------------------------------ syscalls: SysMem */
 HLE(sceKernelSetCompiledSdkVersion) { RET(0); }
+HLE(sceKernelSetCompiledSdkVersion395) { RET(0); }   /* Tag Force 3 */
 HLE(sceKernelSetCompilerVersion) { RET(0); }
 HLE(sceKernelAllocPartitionMemory) {   /* (partition, name, type, size, addr) */
     uint32_t at = k_alloc(ARG(3), ARG(2), ARG(4), mem_cstr(ARG(1)));
@@ -263,6 +264,28 @@ HLE(sceKernelDeleteThread) {   /* o objeto Thread fica (pode haver ponteiros nas
 HLE(sceKernelExitThread) {
     Thread *t = g_cur; t->exit_status = ARG(0); t->st = DORMANT;
     for (auto *o : g_all) if (o->st == WAITING && o->wk == W_THREADEND && o->wobj == t->uid) make_ready(o, t->exit_status);
+    to_sched();
+}
+/* Tag Force 3: variantes de encerramento de thread que o TF1 nao usava */
+#define KERR_THREAD_TERMINATED 0x800201acu
+#define KERR_ILLEGAL_THID      0x80020197u
+static void wake_thread_end(Thread *t) {
+    for (auto *o : g_all) if (o->st == WAITING && o->wk == W_THREADEND && o->wobj == t->uid) make_ready(o, t->exit_status);
+}
+HLE(sceKernelTerminateThread) {   /* para OUTRA thread (a atual nao pode se terminar por aqui) */
+    Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    if (t == g_cur) { RET(KERR_ILLEGAL_THID); return; }
+    t->exit_status = KERR_THREAD_TERMINATED; t->st = DORMANT; wake_thread_end(t); RET(0); preempt_check();
+}
+HLE(sceKernelTerminateDeleteThread) {
+    Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    if (t == g_cur) { RET(KERR_ILLEGAL_THID); return; }
+    t->exit_status = KERR_THREAD_TERMINATED; t->st = DORMANT; wake_thread_end(t);
+    hle_sceKernelDeleteThread(c); preempt_check();
+}
+HLE(sceKernelExitDeleteThread) {   /* a thread atual sai e se apaga; a pilha do jogo fica reservada (pequeno vazamento, mas seguro: ainda estamos nela) */
+    Thread *t = g_cur; t->exit_status = ARG(0); t->st = DEAD; wake_thread_end(t);
+    g_threads.erase(t->uid); g_all.erase(std::find(g_all.begin(), g_all.end(), t));
     to_sched();
 }
 HLE(sceKernelSuspendThread) {
@@ -360,7 +383,7 @@ HLE(sceKernelSetEventFlag) {
     it->second.pat |= ARG(1); evf_dispatch(ARG(0), it->second); RET(0); preempt_check();
 }
 HLE(sceKernelClearEventFlag) { auto it = g_evf.find(ARG(0)); if (it == g_evf.end()) { RET(KERR_UNKNOWN_UID); return; } it->second.pat &= ARG(1); RET(0); }
-HLE(sceKernelWaitEventFlag) {   /* (id, bits, mode, outBits*, timeout*) */
+static void wait_evf(CPU *c) {   /* (id, bits, mode, outBits*, timeout*) */
     auto it = g_evf.find(ARG(0)); if (it == g_evf.end()) { RET(KERR_UNKNOWN_UID); return; }
     Evf &e = it->second;
     g_cur->need = ARG(1); g_cur->mode = ARG(2); g_cur->out_ptr = ARG(3);
@@ -369,6 +392,8 @@ HLE(sceKernelWaitEventFlag) {   /* (id, bits, mode, outBits*, timeout*) */
     g_cur->wk = W_EVF; g_cur->wobj = ARG(0); enqueue_waiter(e.q, g_cur);
     k_block_current(to, has); RET(g_cur->result);
 }
+HLE(sceKernelWaitEventFlag) { wait_evf(c); }
+HLE(sceKernelWaitEventFlagCB) { wait_evf(c); }   /* Tag Force 3; callbacks nao sao despachados aqui, igual a WaitSemaCB */
 /* SceKernelEventFlagInfo: size, name[32], attr, initPattern, currentPattern, numWaitThreads. Antes nada era preenchido e o
  * player de filmes lia lixo da pilha como padrao atual (bit 0x800 = "abortar": o filme parava antes de comecar). */
 HLE(sceKernelReferEventFlagStatus) {
@@ -432,6 +457,12 @@ HLE(sceKernelAllocateFpl) {   /* (uid, void **data, timeout*) */
         it = g_fpl.find(ARG(0)); if (it == g_fpl.end()) { RET(KERR_UNKNOWN_UID); return; }   /* looked up again: a loaded state (savestate.cpp) rebuilds the maps */
     }
 }
+HLE(sceKernelTryAllocateFpl) {   /* Tag Force 3: como AllocateFpl, mas sem esperar (uid, void **data) */
+    auto it = g_fpl.find(ARG(0)); if (it == g_fpl.end()) { RET(KERR_UNKNOWN_UID); return; }
+    Fpl &f = it->second;
+    for (uint32_t i = 0; i < f.n; i++) if (!f.used[i]) { f.used[i] = true; wr32(ARG(1), f.base + i * f.bsize); RET(0); return; }
+    RET(KERR_NO_MEMORY);
+}
 HLE(sceKernelFreeFpl) {
     auto it = g_fpl.find(ARG(0)); if (it == g_fpl.end()) { RET(KERR_UNKNOWN_UID); return; }
     Fpl &f = it->second; uint32_t i = (ARG(1) - f.base) / f.bsize; if (i < f.n) f.used[i] = false;
@@ -464,6 +495,7 @@ HLE(sceKernelPollMbx) {
     wr32(ARG(1), it->second.msgs.front()); it->second.msgs.pop_front(); RET(0);
 }
 HLE(sceKernelCreateCallback) { RET(new_uid()); }
+HLE(sceKernelDeleteCallback) { RET(0); }   /* Tag Force 3 */
 HLE(sceKernelCheckCallback) { RET(0); }
 HLE(sceKernelRegisterExitCallback) { RET(0); }
 void display_quit(void);

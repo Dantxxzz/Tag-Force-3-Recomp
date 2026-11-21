@@ -24,7 +24,7 @@ PY_URL = 'https://www.python.org/ftp/python/3.11.0/python-3.11.0-embed-amd64.zip
 MSYS = r'C:\msys64\ucrt64\bin'
 MSYS_USR = r'C:\msys64\usr\bin'
 # translator: everything build_modules.py -> recomp.py imports, plus the module tables
-TOOLS = ['build_modules.py', 'recomp.py', 'allegrex.py', 'pspmod.py', 'elfscan.py', 'imports.py', 'merge.tsv', 'modules.tsv', 'modules_ULUS10136.tsv']
+TOOLS = ['build_modules.py', 'recomp.py', 'allegrex.py', 'pspmod.py', 'elfscan.py', 'imports.py', 'merge.tsv', 'modules.tsv', 'modules_ULUS10136.tsv', 'modules_ULES01183.tsv']
 PY_KEEP = ['python.exe', 'python311.dll', 'python3.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'LICENSE.txt', 'python311.zip']
 SKIP_MODS = {'MonstersOnField', 'Yugi'}   # prototype that needs art generated from the game; not part of the first release
 

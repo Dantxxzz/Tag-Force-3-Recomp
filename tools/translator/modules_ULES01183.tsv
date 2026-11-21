@@ -1,0 +1,49 @@
+# Yu-Gi-Oh! GX Tag Force 3 (europeia, ULES-01183) -- tabela PROVISORIA.
+# Os modulos do TF3 se chamam rel_*.prx (no TF1: lib*.prx). As bases abaixo repetem as vagas do TF1 (BOOT 08804000, cena 08EFCA00,
+# subcena 091C4600, duelo 09A15300) e PRECISAM ser conferidas no jogo rodando: quando a base esta errada, o runtime avisa no log
+# "[modulo] ...: nenhuma base recompilada livre ... O alocador poria em 0x........" -> troque a base pela sugerida e regenere.
+# ATENCAO: rel_duel_eng tem 0x24bf80 bytes (o do TF1, 0x112910). Logo depois do rel_duel_draw ele passa de 0A000000, entao a base abaixo
+# quase certamente esta errada; meça no PPSSPP (debugger, lista de modulos) ou use a sugestao do log.
+# nome	base (hex)	origem do arquivo (dentro do ISO)	dir de export do Ghidra (funcoes)
+BOOT	08804000	SYSDIR/BOOT.BIN	BOOT
+rel_title	08EFCA00	USRDIR/gmodule/rel_title.prx	rel_title
+rel_story	08EFCA00	USRDIR/gmodule/rel_story.prx	rel_story
+rel_duel_mgr	08EFCA00	USRDIR/gmodule/rel_duel_mgr.prx	rel_duel_mgr
+rel_field	091C4600	USRDIR/gmodule/rel_field.prx	rel_field
+rel_shop	091C4600	USRDIR/gmodule/rel_shop.prx	rel_shop
+rel_duel_draw	09A15300	USRDIR/gmodule/rel_duel_draw.prx	rel_duel_draw
+rel_duel_eng	09DB6C00	USRDIR/gmodule/rel_duel_eng.prx	rel_duel_eng
+rel_blackjack	08EFCA00	USRDIR/gmodule/rel_blackjack.prx	rel_blackjack
+rel_cardalbum	08EFCA00	USRDIR/gmodule/rel_cardalbum.prx	rel_cardalbum
+rel_charalist	08EFCA00	USRDIR/gmodule/rel_charalist.prx	rel_charalist
+rel_connection	08EFCA00	USRDIR/gmodule/rel_connection.prx	rel_connection
+rel_conv_machine	08EFCA00	USRDIR/gmodule/rel_conv_machine.prx	rel_conv_machine
+rel_cutin_viewer	08EFCA00	USRDIR/gmodule/rel_cutin_viewer.prx	rel_cutin_viewer
+rel_debug_menu	08EFCA00	USRDIR/gmodule/rel_debug_menu.prx	rel_debug_menu
+rel_deck	08EFCA00	USRDIR/gmodule/rel_deck.prx	rel_deck
+rel_deckswap	08EFCA00	USRDIR/gmodule/rel_deckswap.prx	rel_deckswap
+rel_decktutorial	08EFCA00	USRDIR/gmodule/rel_decktutorial.prx	rel_decktutorial
+rel_dodge	08EFCA00	USRDIR/gmodule/rel_dodge.prx	rel_dodge
+rel_duelrecord	08EFCA00	USRDIR/gmodule/rel_duelrecord.prx	rel_duelrecord
+rel_gallery	08EFCA00	USRDIR/gmodule/rel_gallery.prx	rel_gallery
+rel_html_view	08EFCA00	USRDIR/gmodule/rel_html_view.prx	rel_html_view
+rel_labo	08EFCA00	USRDIR/gmodule/rel_labo.prx	rel_labo
+rel_limitlist	08EFCA00	USRDIR/gmodule/rel_limitlist.prx	rel_limitlist
+rel_movie_viewer	08EFCA00	USRDIR/gmodule/rel_movie_viewer.prx	rel_movie_viewer
+rel_password	08EFCA00	USRDIR/gmodule/rel_password.prx	rel_password
+rel_quiz	08EFCA00	USRDIR/gmodule/rel_quiz.prx	rel_quiz
+rel_recipeviewer	08EFCA00	USRDIR/gmodule/rel_recipeviewer.prx	rel_recipeviewer
+rel_reversi	08EFCA00	USRDIR/gmodule/rel_reversi.prx	rel_reversi
+rel_select_card	08EFCA00	USRDIR/gmodule/rel_select_card.prx	rel_select_card
+rel_throw	08EFCA00	USRDIR/gmodule/rel_throw.prx	rel_throw
+rel_throw_starter	08EFCA00	USRDIR/gmodule/rel_throw_starter.prx	rel_throw_starter
+rel_tutorial	08EFCA00	USRDIR/gmodule/rel_tutorial.prx	rel_tutorial
+rel_tutoriallist	08EFCA00	USRDIR/gmodule/rel_tutoriallist.prx	rel_tutoriallist
+rel_umd_replace	08EFCA00	USRDIR/gmodule/rel_umd_replace.prx	rel_umd_replace
+rel_underground	08EFCA00	USRDIR/gmodule/rel_underground.prx	rel_underground
+rel_usb_connect	08EFCA00	USRDIR/gmodule/rel_usb_connect.prx	rel_usb_connect
+# variantes (como no TF1): modulos pequenos do Database carregados junto do rel_title -> buraco abaixo dele. A conferir.
+rel_cardalbum	08EEB400	USRDIR/gmodule/rel_cardalbum.prx	rel_cardalbum
+rel_charalist	08EEB400	USRDIR/gmodule/rel_charalist.prx	rel_charalist
+rel_duelrecord	08EEB400	USRDIR/gmodule/rel_duelrecord.prx	rel_duelrecord
+rel_limitlist	08EEB400	USRDIR/gmodule/rel_limitlist.prx	rel_limitlist

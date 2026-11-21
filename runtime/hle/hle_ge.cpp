@@ -30,6 +30,7 @@ struct GeCb { uint32_t signal_fn, signal_arg, finish_fn, finish_arg; };
 static std::map<uint32_t, GeCb> g_gecb;
 struct GeList { uint32_t start, pc, stall, cbid, base, offset; bool done; uint32_t stack[32]; int sp; };
 static std::map<uint32_t, GeList> g_lists;
+static std::vector<uint32_t> g_ge_deferred;   /* listas sem stall esperando sceGeListSync/DrawSync (Tag Force 3) */
 static uint32_t g_next_list = 1, g_next_cb = 0;
 
 /* ------------------------------------------------------------------ estado grafico */
@@ -1740,8 +1741,17 @@ static void ge_run(uint32_t id) {
 static void ge_run_list(uint32_t id) {
     GeList &l = g_lists[id];
     texcache_flush();
+    /* protecao contra lista fugitiva (Tag Force 3): sem isso uma lista que salta para dados fica em laco para sempre */
+    static const uint32_t maxcmds = [] { const char *e = getenv("TF_GE_MAXCMDS"); return e ? (uint32_t)strtoul(e, nullptr, 10) : 2000000u; }();
+    uint32_t ncmds = 0; uint32_t hist[48]; unsigned hn = 0;
     while (!l.done) {
         if (l.stall && (l.pc & 0x0fffffff) == (l.stall & 0x0fffffff)) return;   /* espera o jogo avancar o stall */
+        if (++ncmds > maxcmds) {
+            fprintf(stderr, "[ge] lista fugitiva (comandos demais): inicio=%08x pc=%08x stall=%08x cbid=%u. Ultimos comandos (pc cmd dado):\n", l.start, l.pc, l.stall, l.cbid);
+            for (unsigned i = 0; i < 48 && i < hn; i++) { uint32_t pc = hist[(hn - std::min(hn, 48u) + i) % 48]; uint32_t w = rd32(pc); fprintf(stderr, "  %08x %02x %06x\n", pc, w >> 24, w & 0xffffff); }
+            l.done = true; break;
+        }
+        hist[hn++ % 48] = l.pc;
         uint32_t w = rd32(l.pc); l.pc += 4;
         uint32_t cmd = w >> 24, data = w & 0xffffff;
         static const bool tr = getenv("GE_TRACE") != nullptr;
@@ -1800,13 +1810,22 @@ HLE(sceGeUnsetCallback) { g_gecb.erase(ARG(0)); RET(0); }
 static void enqueue(CPU *c) {   /* (list, stall, cbid, arg) */
     uint32_t id = g_next_list++;
     g_lists[id] = GeList{ARG(0) & ~3u, ARG(0) & ~3u, ARG(1), ARG(2), 0, 0, false, {}, 0};
+    /* Tag Force 3: listas sem stall sao enfileiradas antes de o jogo terminar de escreve-las; no PSP o GE as consome
+     * de forma assincrona. Aqui elas ficam pendentes ate sceGeListSync/DrawSync (TF_GE_DEFER=0 volta a rodar na hora). */
+    static const bool defer = [] { const char *e = getenv("TF_GE_DEFER"); return !(e && *e == '0'); }();
+    static bool told = false;
+    if (defer && !ARG(1)) { if (!told) { told = true; fprintf(stderr, "[ge] listas sem stall rodam na sincronizacao (sceGeListSync/DrawSync)\n"); } g_ge_deferred.push_back(id); RET(id); return; }
     ge_run(id); RET(id);
+}
+static void ge_run_deferred(void) {
+    std::vector<uint32_t> ids; ids.swap(g_ge_deferred);
+    for (uint32_t id : ids) if (g_lists.count(id)) ge_run(id);
 }
 HLE(sceGeListEnQueue) { enqueue(c); }
 HLE(sceGeListEnQueueHead) { enqueue(c); }
 HLE(sceGeListUpdateStallAddr) { auto it = g_lists.find(ARG(0)); if (it != g_lists.end()) { it->second.stall = ARG(1); ge_run(ARG(0)); } RET(0); }
-HLE(sceGeListSync) { RET(0); }
-HLE(sceGeDrawSync) { RET(0); }
+HLE(sceGeListSync) { ge_run_deferred(); RET(0); }
+HLE(sceGeDrawSync) { ge_run_deferred(); RET(0); }
 HLE(sceGeBreak) { RET(0); }
 HLE(sceGeContinue) { RET(0); }
 

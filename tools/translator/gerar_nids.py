@@ -4,7 +4,11 @@ as importacoes dos modulos que o runtime nao implementa ficam sem nome (aparecem
 Ghidra: os 241 nomes HLE dao exatamente os mesmos NIDs. Uso: python tools/translator/gerar_nids.py"""
 import glob, hashlib, os, re
 
+# Funcoes cujo NID NAO e o SHA-1 do nome (a Sony embaralhou o NID; o nome e o apelido usado pelo PPSSPP). Tag Force 3.
+NID_FIXO = {'sceKernelSetCompiledSdkVersion395': 'EBD5C3E6'}
+
 def nid(nome):
+    if nome in NID_FIXO: return NID_FIXO[nome]
     h = hashlib.sha1(nome.encode()).digest()
     return '%02X%02X%02X%02X' % (h[3], h[2], h[1], h[0])
 
