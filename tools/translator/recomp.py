@@ -209,10 +209,15 @@ def load_merges(name):
     Dentro dela, jal/bltzal para alvos internos sao 'chamadas locais' (goto + ra) e jr ra despacha
     pelos pontos de retorno conhecidos (sub-rotinas que saltam de volta ao laco principal sem retornar)."""
     out = []
+    ver = os.environ.get('TF_VER', '') or 'ULES00600'   # versao do jogo sendo traduzida (vazio = a europeia do Tag Force 1)
     fn = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'merge.tsv')
     if os.path.exists(fn):
         for ln in open(fn, encoding='utf-8'):
             p = ln.split('#')[0].split()
+            # 4a coluna opcional: versoes (separadas por virgula) em que a regiao vale. Os enderecos sao de UM jogo:
+            # no Tag Force 3 (ULES01183) o mesmo endereco do inflate do TF1 e outra funcao (recursiva), e traduzi-la
+            # como regiao "local" transformava a chamada recursiva em goto e corrompia a pilha.
+            if len(p) >= 4 and ver not in p[3].split(','): continue
             if len(p) >= 3 and p[0] == name: out.append((int(p[1], 16), int(p[2], 16)))
     return out
 

@@ -1,2 +1,3 @@
-# modulo	inicio	fim (exclusivo)	-- regioes de assembly escrito a mao traduzidas como UMA funcao C (ver load_merges em recomp.py)
-BOOT	0881f9f0	0881ffb0	# inflate (sceGzipDecompress): sub-rotinas via bltzal/jal que voltam ao laco sem retornar; mthi/mfhi ra
+# modulo	inicio	fim (exclusivo)	versoes (opcional; sem a coluna = todas)	-- regioes de assembly escrito a mao traduzidas como UMA funcao C (ver load_merges em recomp.py)
+BOOT	0881f9f0	0881ffb0	ULES00600,ULUS10136	# inflate (sceGzipDecompress): sub-rotinas via bltzal/jal que voltam ao laco sem retornar; mthi/mfhi ra
+BOOT	08817bf0	088181b0	ULES01183	# inflate do Tag Force 3 (mesmo codigo do TF1, outro endereco; mesmo tamanho 0x5c0)

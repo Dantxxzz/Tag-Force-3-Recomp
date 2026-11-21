@@ -171,6 +171,16 @@ uint32_t k_start_root(uint32_t entry, uint32_t gp, uint32_t arglen, uint32_t arg
     return uid;
 }
 
+/* TF_SCHEDLOG=1: cada troca de thread e cada suspender/retomar/acordar vai para o log, com o estado do gerenciador de
+ * camadas do Tag Force 3 (indice em 0x08924980, ponteiro da camada atual em 0x08924984). So as primeiras 20000 linhas. */
+static void sched_log(const char *what, Thread *t) {
+    static const bool on = getenv("TF_SCHEDLOG") != nullptr; static unsigned n = 0;
+    if (!on || !t || n >= 20000) return; n++;
+    uint32_t idx = *(uint32_t *)(g_mem + MA(0x08924980)), lay = *(uint32_t *)(g_mem + MA(0x08924984));
+    fprintf(stderr, "[sched] t=%llu %s %s uid=%x prio=%u ra=%08x camada_idx=%u camada0=%08x por=%s\n", (unsigned long long)g_now, what, t->name.c_str(), t->uid, t->prio,
+            t->cpu.r[31], idx, lay, g_cur ? g_cur->name.c_str() : "-");
+}
+
 /* Executa ate nao restar thread viva. Devolve 0. */
 int k_run(void) {
     for (;;) {
@@ -191,6 +201,7 @@ int k_run(void) {
                 make_ready(t, t->wk == W_DELAY || t->wk == W_SLEEP ? 0 : KERR_TIMEOUT);
             continue;
         }
+        sched_log("->", best);
         g_cur = best; best->st = RUNNING;
         tf_coro_switch(&g_sched_sp, best->co.sp);
         if (g_cur && g_cur->st == RUNNING) g_cur->st = READY;
@@ -249,6 +260,7 @@ HLE(sceKernelMaxFreeMemSize) { RET(max_free()); }
 HLE(sceKernelCreateThread) { RET(make_thread(mem_cstr(ARG(0)), ARG(1), ARG(2), ARG(3), ARG(4))); }
 HLE(sceKernelStartThread) {
     Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    sched_log("inicia", t);
     start_thread(t, ARG(1), ARG(2), g_cur ? g_cur->gp : 0); RET(0); preempt_check();
 }
 HLE(sceKernelGetThreadId) { RET(k_current_uid()); }
@@ -290,10 +302,12 @@ HLE(sceKernelExitDeleteThread) {   /* a thread atual sai e se apaga; a pilha do 
 }
 HLE(sceKernelSuspendThread) {
     Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    sched_log("suspende", t);
     t->suspended = true; RET(0); if (t == g_cur) { t->st = READY; t->seq = ++g_seq; to_sched(); }
 }
 HLE(sceKernelResumeThread) {
     Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    sched_log("retoma", t);
     t->suspended = false; RET(0); preempt_check();
 }
 HLE(sceKernelDelayThread) { g_cur->wk = W_DELAY; g_now += 1; k_block_current(ARG(0), true); RET(0); }
@@ -304,6 +318,7 @@ HLE(sceKernelSleepThread) {
 }
 HLE(sceKernelWakeupThread) {
     Thread *t = find_thread(ARG(0)); if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    sched_log("acorda", t);
     if (t->st == WAITING && t->wk == W_SLEEP) make_ready(t, 0); else t->wake_pending = true;
     RET(0); preempt_check();
 }
