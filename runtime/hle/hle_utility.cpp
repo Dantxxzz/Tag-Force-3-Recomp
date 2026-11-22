@@ -21,6 +21,10 @@ static void mkdirs(const std::string &path) {
     for (size_t i = 0; i < path.size(); i++) { cur += path[i]; if (path[i] == '/') CreateDirectoryA(cur.c_str(), nullptr); }
     CreateDirectoryA(cur.c_str(), nullptr);
 }
+static const uint32_t FREE_CLUSTERS = 32768;   /* 1 GB livre em clusters de 32 KB */
+static void put_str(uint32_t a, const char *s, size_t n) { char *d = (char *)mem_ptr(a); memset(d, 0, n); strncpy(d, s, n - 1); }
+static void put_kb(uint32_t a, uint32_t kb) { char b[16]; if (kb >= 1024) snprintf(b, sizeof b, "%u MB", kb / 1024); else snprintf(b, sizeof b, "%u KB", kb); put_str(a, b, 8); }
+static long file_size(const std::string &fn) { FILE *f = fopen(fn.c_str(), "rb"); if (!f) return 0; fseek(f, 0, SEEK_END); long n = ftell(f); fclose(f); return n; }
 static void savedata_run(uint32_t p) {
     uint32_t mode = rd32(p + 0x30); int32_t result = 0;
     std::string dir = save_dir(p), file = dir + "/" + mem_cstr(p + 0x64);
@@ -41,7 +45,34 @@ static void savedata_run(uint32_t p) {
         if (!ok || !MoveFileExA(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(tmp.c_str()); result = (int32_t)0x80110307; }
         break; }
     case 7: case 9: case 10: RemoveDirectoryA(dir.c_str()); break;
-    default: break;   /* SIZES, LIST, FILES...: sem dados por enquanto */
+    case 8: {   /* SIZES: espaco livre do memory stick + tamanho do save atual. Sem isso o jogo le 0 KB livres e nao grava.
+                 * (retorna 0 mesmo sem save, como antes: o TF1 ja depende disso) */
+        const long used = file_size(file);
+        const uint32_t usedkb = (uint32_t)((used + 1023) / 1024), usedcl = (uint32_t)((used + 32767) / 32768);
+        if (uint32_t fr = rd32(p + 0x5d0)) {   /* msFree: clusterSize, freeClusters, freeSpaceKB, freeSpaceStr[8] */
+            wr32(fr, 32768); wr32(fr + 4, FREE_CLUSTERS); wr32(fr + 8, FREE_CLUSTERS * 32); put_str(fr + 12, "1 GB", 8);
+        }
+        if (uint32_t md = rd32(p + 0x5d4)) {   /* msData: gameName[13] pad[3] saveName[20], depois usedClusters, usedKB, str[8], used32KB, str[8] */
+            wr32(md + 36, usedcl); wr32(md + 40, usedkb); put_kb(md + 44, usedkb); wr32(md + 52, usedcl * 32); put_kb(md + 56, usedcl * 32);
+        }
+        if (uint32_t ud = rd32(p + 0x5d8)) {   /* utilityData: o que o save novo vai ocupar (dados + PARAM.SFO + icones) */
+            const uint32_t need = bufsz ? bufsz : datasz, kb = (need + 1023) / 1024 + 32, cl = (need + 32767) / 32768 + 1;
+            wr32(ud, cl); wr32(ud + 4, kb); put_kb(ud + 8, kb); wr32(ud + 16, cl * 32); put_kb(ud + 20, cl * 32);
+        }
+        break; }
+    case 22: {  /* GETSIZE: SceUtilitySavedataSizeInfo (+0x5fc) */
+        const uint32_t si = rd32(p + 0x5fc); if (!si) break;
+        uint64_t need = 0; const uint32_t ns = rd32(si), nn = rd32(si + 4), se = rd32(si + 8), ne = rd32(si + 12);
+        for (uint32_t i = 0; i < ns && i < 99 && se; i++) need += rd32(se + i * 24);   /* entrada: u64 size, name[16] */
+        for (uint32_t i = 0; i < nn && i < 99 && ne; i++) need += rd32(ne + i * 24);
+        const uint32_t needkb = (uint32_t)((need + 1023) / 1024) + 32;   /* + PARAM.SFO e icones */
+        const long have = file_size(file);
+        wr32(si + 0x10, 32768); wr32(si + 0x14, FREE_CLUSTERS); wr32(si + 0x18, FREE_CLUSTERS * 32); put_str(si + 0x1c, "1 GB", 8);
+        wr32(si + 0x24, needkb); put_kb(si + 0x28, needkb);
+        const uint32_t owkb = have > 0 ? (uint32_t)((have + 1023) / 1024) + 32 : 0; wr32(si + 0x30, owkb); put_kb(si + 0x34, owkb);
+        fprintf(stderr, "[savedata] getsize: %u seguras + %u normais, precisa %u KB, sobrescreve %u KB\n", ns, nn, needkb, owkb);
+        break; }
+    default: break;   /* LIST, FILES...: sem dados por enquanto */
     }
     wr32(p + 0x1c, (uint32_t)result);
     extern void display_notify(const char *msg);
