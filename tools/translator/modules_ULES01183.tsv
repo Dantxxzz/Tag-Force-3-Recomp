@@ -13,7 +13,9 @@ rel_duel_mgr	08E89200	USRDIR/gmodule/rel_duel_mgr.prx	rel_duel_mgr
 rel_field	091C4600	USRDIR/gmodule/rel_field.prx	rel_field
 rel_shop	091C4600	USRDIR/gmodule/rel_shop.prx	rel_shop
 rel_duel_draw	0989C200	USRDIR/gmodule/rel_duel_draw.prx	rel_duel_draw
+rel_duel_draw	098A1B00	USRDIR/gmodule/rel_duel_draw.prx	rel_duel_draw
 rel_duel_eng	09C3DB00	USRDIR/gmodule/rel_duel_eng.prx	rel_duel_eng
+rel_duel_eng	09C43400	USRDIR/gmodule/rel_duel_eng.prx	rel_duel_eng
 rel_blackjack	08EFCA00	USRDIR/gmodule/rel_blackjack.prx	rel_blackjack
 rel_cardalbum	08EFCA00	USRDIR/gmodule/rel_cardalbum.prx	rel_cardalbum
 rel_charalist	08EFCA00	USRDIR/gmodule/rel_charalist.prx	rel_charalist
