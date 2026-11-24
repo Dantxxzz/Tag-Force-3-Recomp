@@ -163,7 +163,28 @@ void psp_call(CPU *c, uint32_t addr) {
         }
         /* Modo Rede/ad-hoc ainda nao existe: qualquer funcao das bibliotecas sceNet e sceWlan sem implementacao devolve erro (SCE_NET_ERROR_*), para o
          * jogo mostrar a falha de conexao dele em vez de o executavel fechar. */
-        if (!strncmp(im->second.lib, "sceNet", 6) || !strncmp(im->second.lib, "sceWlan", 7)) {
+        if (!strncmp(im->second.lib, "sceNet", 6) || !strncmp(im->second.lib, "sceWlan", 7) || !strncmp(im->second.lib, "sceHttp", 7) ||
+            !strncmp(im->second.lib, "sceSsl", 6) || !strncmp(im->second.lib, "sceParse", 8)) {   /* sceHttp/sceSsl: "Go to the Yu-Gi-Oh! website" */
+            /* Init/Term das bibliotecas de rede dao certo (se o Init falha, o TF3 fica numa tela preta sem saida no Modo Rede);
+             * o interruptor de WLAN responde "desligado", para o jogo mostrar o aviso dele e voltar ao menu. O resto devolve erro. */
+            switch (im->second.nid) {
+            case 0x39af39a6: case 0x281928a9:   /* sceNetInit / sceNetTerm */
+            case 0xe1d621d7: case 0xa62c6f57:   /* sceNetAdhocInit / Term */
+            case 0xe26f226e: case 0x9d689e13:   /* sceNetAdhocctlInit / Term */
+            case 0x2a2a1e07: case 0x7945ecda:   /* sceNetAdhocMatchingInit / Term */
+            case 0x20b317a0: case 0x6402490b:   /* sceNetAdhocctlAddHandler (id 0) / DelHandler */
+            case 0x34401d65:                    /* sceNetAdhocctlDisconnect */
+            case 0x32b156b3: case 0xf16eaf4f:   /* sceNetAdhocMatchingStop / Delete */
+            case 0xd7763699:                    /* sceWlanGetSwitchState: 0 = desligado */
+                { static int n; if (n++ < 40) fprintf(stderr, "[rede] %s::%s -> 0 (sem rede)\n", im->second.lib, im->second.name); }
+                c->r[2] = 0; return;
+            case 0x75ecd386:                    /* sceNetAdhocctlGetState: 0 = desconectado */
+                if (c->r[4]) *(uint32_t *)(g_mem + MA(c->r[4])) = 0;
+                c->r[2] = 0; return;
+            case 0x0c622081:                    /* sceWlanGetEtherAddr: MAC fixo */
+                if (c->r[4]) { static const uint8_t mac[6] = {0x02, 0x00, 0x00, 0x00, 0x00, 0x01}; memcpy(g_mem + MA(c->r[4]), mac, 6); }
+                c->r[2] = 0; return;
+            }
             static int avisos; if (avisos++ < 20) fprintf(stderr, "[rede] %s::%s sem suporte: devolvendo erro\n", im->second.lib, im->second.name);
             c->r[2] = 0x80410001; return;
         }
