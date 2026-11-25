@@ -5,7 +5,8 @@
 #include <stdint.h>
 enum { GFX_FILTER_NEAREST = 0, GFX_FILTER_SHARP = 1, GFX_FILTER_BILINEAR = 2 };
 enum { GFX_ASPECT_ORIGINAL = 0, GFX_ASPECT_STRETCH = 1, GFX_ASPECT_4_3 = 2 };
-enum { GFX_RENDER_SOFTWARE = 0, GFX_RENDER_D3D11 = 1, GFX_RENDER_VULKAN = 2 };   /* renderizadores: software (CPU) ou GPU (Direct3D 11 / Vulkan, gpu_*.cpp) */
+enum { GFX_RENDER_SOFTWARE = 0, GFX_RENDER_D3D11 = 1, GFX_RENDER_VULKAN = 2 };
+int gfx_default_renderer(void);   /* sem escolha no .ini: Vulkan no TF3, Direct3D 11 nos outros */   /* renderizadores: software (CPU) ou GPU (Direct3D 11 / Vulkan, gpu_*.cpp) */
 enum { GFX_FPS_30 = 0, GFX_FPS_60 = 1, GFX_FPS_120 = 2 };   /* taxa de quadros (fps): 30 originais; 60 e 120 por interpolacao (interp.h). 120 so com monitor de 100 Hz ou mais (senao fica 60) */
 struct GfxSettings { int filter; int aspect; bool integer; int res; int renderer; int msaa; int texscale; int fps; int sync; bool res_auto; };   /* res_auto: resolucao "Match monitor" (no .ini resolucao=0): res = gfx_res_monitor() */   /* sync: apresentacao na GPU - 0 = padrao (Vulkan MAILBOX, sem rasgos; D3D11 sem espera, com tearing se houver), 1 = vsync ligado (FIFO / Present(1)), 2 = menor latencia (Vulkan IMMEDIATE, pode rasgar) */   /* fps: GFX_FPS_30/60/120 (no .ini, chave fps60 = 0/1/2). res: resolucao interna 1..8 (1 = nativa; software so ate 4); msaa: amostras 1/2/4/8 (so GPU); texscale: ampliacao embutida das texturas sem substituicao 1/2/4 (so GPU) */
 extern GfxSettings g_gfx;

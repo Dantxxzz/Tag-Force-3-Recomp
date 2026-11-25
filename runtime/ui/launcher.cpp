@@ -25,6 +25,7 @@
 #include "dark_ui.h"
 #include "util.h"
 #include "gameid.h"
+int gfx_default_renderer(void);   /* gfx.cpp */
 #include "menu.h"
 #include "hle.h"
 #include "imgio.h"
@@ -236,7 +237,8 @@ static void opt_load() {
         if (!o.key) { g_cur[i] = dir_exists(exe_dir() + L"mods/EnhancedTextures") && !file_exists(pack_marker(L"EnhancedTextures")) ? 1 : 0; continue; }
         int v = (int)GetPrivateProfileIntW(L"graficos", o.key, -9999, ini_path().c_str()), c = -1;
         for (int k = 0; k < o.count; k++) if ((o.values ? o.values[k] : k) == v) c = k;
-        if (c < 0) for (int k = 0; k < o.count; k++) if ((o.values ? o.values[k] : k) == o.def) c = k;
+        const int def = !wcscmp(o.key, L"renderizador") ? gfx_default_renderer() : o.def;   /* o padrao do renderizador depende do jogo (gfx.cpp) */
+        if (c < 0) for (int k = 0; k < o.count; k++) if ((o.values ? o.values[k] : k) == def) c = k;
         g_cur[i] = c < 0 ? 0 : c;
     }
 }

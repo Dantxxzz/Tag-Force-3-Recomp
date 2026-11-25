@@ -1,6 +1,7 @@
 #include "gfx.h"
 #include "raster_pool.h"
 #include "util.h"
+#include "gameid.h"
 #include <dxgi.h>
 #include <vector>
 #include <stdio.h>
@@ -10,6 +11,11 @@
 #include <algorithm>
 
 GfxSettings g_gfx = {GFX_FILTER_SHARP, GFX_ASPECT_ORIGINAL, false, 1, GFX_RENDER_D3D11, 1, 1, 1, 0};   /* GPU por padrao; sem D3D11 volta ao software */
+/* Renderizador sem escolha salva no .ini. TF3 (ULES-01183): Vulkan. No campo do TF3 o D3D11 atrasava o quadro intermediario do 60 FPS: o
+ * trabalho enviado depois de um Present espera a troca de buffers do Windows (o vblank), e a GPU, com folga (30% ocupada), terminava 21-26 ms
+ * depois da saida. O Vulkan (MAILBOX, intermediario na frente do quadro real) nao tem essa trava: replay de 12000 quadros da sessao 20261124_213822,
+ * atrasados 182 -> 55, entradas no modo adiado 11 -> 7, imagens identicas pixel a pixel. Sem Vulkan, display.cpp cai para o D3D11. */
+int gfx_default_renderer(void) { return game_id_built() == "ULES-01183" ? GFX_RENDER_VULKAN : GFX_RENDER_D3D11; }
 
 static std::wstring ini_path() { return app_ini_path(); }
 /* Video memory of the best adapter, in MB (dedicated; for integrated GPUs a quarter of the shared system memory), and whether it is an integrated one.
@@ -52,7 +58,7 @@ void gfx_load(void) {
         g_gfx.res_auto = rv <= 0; g_gfx.res = g_gfx.res_auto ? gfx_res_monitor() : rv == 2 ? 3 : rv == 5 ? 6 : rv == 7 ? 8 : rv;
     }
     if (getenv("TF_RES")) { g_gfx.res = atoi(getenv("TF_RES")); g_gfx.res_auto = false; }
-    g_gfx.renderer = (int)GetPrivateProfileIntW(L"graficos", L"renderizador", g_gfx.renderer, ini.c_str());
+    g_gfx.renderer = (int)GetPrivateProfileIntW(L"graficos", L"renderizador", gfx_default_renderer(), ini.c_str());
     if (getenv("TF_GPU")) g_gfx.renderer = atoi(getenv("TF_GPU"));   /* testes: TF_GPU=0 software, 1 Direct3D 11, 2 Vulkan */
     if (g_gfx.renderer < 0 || g_gfx.renderer > 2) g_gfx.renderer = GFX_RENDER_SOFTWARE;
     if (g_gfx.res < 1 || g_gfx.res > 8) g_gfx.res = 1;
