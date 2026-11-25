@@ -274,7 +274,17 @@ HLE(sceKernelStartThread) {
 }
 HLE(sceKernelGetThreadId) { RET(k_current_uid()); }
 HLE(sceKernelGetThreadCurrentPriority) { RET(g_cur ? g_cur->prio : 0); }
-HLE(sceKernelChangeThreadPriority) { Thread *t = ARG(0) ? find_thread(ARG(0)) : g_cur; if (!t) { RET(KERR_UNKNOWN_UID); return; } t->prio = ARG(1); RET(0); preempt_check(); }
+/* As on the PSP: 0 = the running thread's priority; outside 8..119 the call fails and nothing changes (TF3 passes a code address here
+ * when the opening movie is skipped very early; taking it made user_main never run again). */
+HLE(sceKernelChangeThreadPriority) {
+    Thread *t = ARG(0) ? find_thread(ARG(0)) : g_cur; if (!t) { RET(KERR_UNKNOWN_UID); return; }
+    uint32_t prio = ARG(1); if (!prio && g_cur) prio = g_cur->prio;
+    if (prio < 0x08 || prio > 0x77) {
+        static int n; if (n++ < 5) fprintf(stderr, "[kernel] ChangeThreadPriority(%s, 0x%x) recusado: prioridade invalida (ra=%08x)\n", t->name.c_str(), ARG(1), c->r[31]);
+        RET(0x80020193u); return;
+    }
+    t->prio = prio; RET(0); preempt_check();
+}
 HLE(sceKernelChangeCurrentThreadAttr) { RET(0); }
 HLE(sceKernelDeleteThread) {   /* o objeto Thread fica (pode haver ponteiros nas filas de espera), mas pilha, TLS e a pilha do host sao liberados */
     Thread *t = find_thread(ARG(0)); if (!t) { RET(0); return; }   /* como antes (o PSP devolveria erro; o jogo funcionou assim) */

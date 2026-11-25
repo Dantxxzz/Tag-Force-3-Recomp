@@ -23,10 +23,12 @@ void display_set_speed(int n);
 void hle_set_bgm(const wchar_t *path);
 bool host_module_loaded(const char *name);
 int cheats_init(const TfModApi *api);   /* cheats.cpp */
-int cheats_init_generic(const TfModApi *api);   /* cheats.cpp: other games (fast-forward and save states only) */
+int cheats_init_generic(const TfModApi *api);
+void cheats_host_frame(void);                   /* cheats.cpp */
 
 namespace {
 struct Plugin { std::string name; std::wstring dir; HMODULE dll; TfModApi api; int menu = 0; };   /* menu: onde entram os proximos ajustes (use_menu) */
+static Plugin *g_generic_cheats;   /* Cheats started with cheats_init_generic (games other than TF1) */
 std::vector<Plugin *> g_plugins;   /* ponteiros estaveis: a API de cada um fica viva */
 Plugin *g_init;                    /* plugin dentro do tfmod_init (os ganchos ficam em nome dele) */
 Plugin *current(void) { return g_init ? g_init : (Plugin *)g_hook_owner; }   /* para o prefixo do log */
@@ -139,8 +141,14 @@ void plugins_load(void) {
         if (!plugin_start(p, cheats_init)) delete p;
     } else {
         Plugin *p = new Plugin{"Cheats", exe_dir(), nullptr, {}};
-        if (!plugin_start(p, cheats_init_generic)) delete p;
+        if (!plugin_start(p, cheats_init_generic)) delete p; else g_generic_cheats = p;
     }
+}
+
+/* every present (game thread): Cheats in games without a frame hook (TF3), with the plugin as owner so its log lines carry its name */
+void plugins_host_frame(void) {
+    if (!g_generic_cheats) return;
+    void *prev = g_hook_owner; g_hook_owner = g_generic_cheats; cheats_host_frame(); g_hook_owner = prev;
 }
 
 /* ---- liga/desliga dos plugins (menu Mods com marca; tecla no jogo) ---- */
