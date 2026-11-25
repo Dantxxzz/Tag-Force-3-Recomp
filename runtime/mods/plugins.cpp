@@ -23,6 +23,7 @@ void display_set_speed(int n);
 void hle_set_bgm(const wchar_t *path);
 bool host_module_loaded(const char *name);
 int cheats_init(const TfModApi *api);   /* cheats.cpp */
+int cheats_init_generic(const TfModApi *api);   /* cheats.cpp: other games (fast-forward and save states only) */
 
 namespace {
 struct Plugin { std::string name; std::wstring dir; HMODULE dll; TfModApi api; int menu = 0; };   /* menu: onde entram os proximos ajustes (use_menu) */
@@ -136,6 +137,9 @@ void plugins_load(void) {
     if (game_id_built() == "ULES-00600") {   /* Cheats is a feature of the recomp (cheats.cpp, compiled into the exe), started through the same API; its hooks are for the European game */
         Plugin *p = new Plugin{"Cheats", exe_dir(), nullptr, {}};
         if (!plugin_start(p, cheats_init)) delete p;
+    } else {
+        Plugin *p = new Plugin{"Cheats", exe_dir(), nullptr, {}};
+        if (!plugin_start(p, cheats_init_generic)) delete p;
     }
 }
 

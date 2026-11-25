@@ -406,6 +406,25 @@ static int hk_editor_digits(TfCpu *c) {
 }
 static int hk_quadro(TfCpu *c) { mult_quadro(); speed_quadro(); ver_cartas_quadro(c); unlock_quadro(c); return 0; }
 
+/* Other games (TF3...): the hooks above use addresses of the European TF1 and would break them. Only the cheats that do not touch the game's code
+ * are loaded: fast-forward and save states. With no frame hook, the runtime calls cheats_host_frame on every present (game thread). */
+static bool g_generic;
+void cheats_host_frame(void) { if (g_generic) speed_quadro(); }
+int cheats_init_generic(const TfModApi *api) {
+    A = api;
+    cfg_load();
+    if (!g_enabled) { A->log("Cheats are switched off (launcher > Cheats)"); return 1; }
+    A->use_menu(TFMOD_MENU_CHEATS);
+    A->add_slider(L"&Fast-forward (game speed)", L"x", 1, SPEED_MAX, 1, speed_get, speed_set);
+    A->add_slider(L"Save state s&lot", L"", 1, SAVESTATE_SLOTS, 1, state_slot_get, state_slot_set);
+    A->add_toggle(L"Save sta&te", VK_F1, state_get, state_save_set);
+    A->add_toggle(L"Load state", VK_F12, state_get, state_load_set);
+    g_speed = g_speed_start; if (g_speed > 1) A->set_speed(g_speed);
+    g_generic = true;
+    A->log("Cheats loaded (this game: fast-forward with L + R + Left/Right, save states F1/F12)");
+    return 0;
+}
+
 int cheats_init(const TfModApi *api) {   /* called by plugins_load; non-zero = not loaded (switched off in the launcher) */
     A = api;
     cfg_load();

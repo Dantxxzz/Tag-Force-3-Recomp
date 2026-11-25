@@ -520,6 +520,7 @@ void display_toggle_fps(void) { toggle_fps_overlay(); }
 void audio_out_skip(bool on);
 void audio_out_speed(int n);
 static volatile int g_speed = 1;   /* fast-forward (Cheats menu): the game runs g_speed times faster; 1 = normal */
+void cheats_host_frame(void);
 void display_set_speed(int n) { g_speed = n < 1 ? 1 : n > 8 ? 8 : n; audio_out_speed(g_speed); }
 double audio_out_dump(const wchar_t *path);
 std::wstring diag_session_prefix(void);
@@ -695,6 +696,7 @@ void display_present(void) {
     profiler_start();
     frame_stats();
     { QueryPerformanceCounter(&g_tail0); g_tail_slept0 = pace_slept_peek_ms(); g_tail_on = true; }   /* inicio da apresentacao deste quadro (tail_end, no fim da chamada) */
+    cheats_host_frame();  /* Cheats in games without a frame hook (TF3): L + R + Left/Right fast-forward */
     marcas_processar();   /* F7/F8: caixa de nota (pausa o jogo) e, se confirmada, a marca; a pausa sai das estatisticas do quadro seguinte (g_pausa_ms) */
     static bool ff_off = getenv("TF_NO_LOADING_FF") != nullptr;
     audio_out_skip(g_loading_run >= 12 && !ff_off);   /* the loading screens drop their audio; the Cheats fast-forward time-stretches it (audio_out.cpp) */

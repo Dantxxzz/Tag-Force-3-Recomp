@@ -238,11 +238,12 @@ static uint32_t g_late_susp_n; static unsigned g_late_hist;
 static bool g_def; static int g_def_frames; static double g_def_need[45], g_def_work[16], g_def_off; static int g_def_ni, g_def_wi; static uint32_t g_def_n; static int64_t g_def_t0;
 static const bool g_def_off_env = getenv("TF_RITMO_ADIADO") && atoi(getenv("TF_RITMO_ADIADO")) == 0;
 static const bool g_def_force = getenv("TF_RITMO_ADIADO") && atoi(getenv("TF_RITMO_ADIADO")) == 2;   /* teste: modo adiado sempre ligado */
+static int64_t g_def_exit_t; static int g_def_streak;   /* histerese: ver defer_min_frames */
 static void defer_enter(void);
 bool pace_defer_active(void) { if (g_def_force && !g_def && g_have_exit) defer_enter(); return g_def; }
 void pace_defer_reset(const char *why) {
     if (!g_def) return;
-    g_def = false; g_late_hist = 0;
+    g_def = false; g_late_hist = 0; g_def_exit_t = pace_now();
     if (g_dbg || g_def_n <= 50) fprintf(stderr, "[ritmo] modo adiado: fim (%s) depois de %.1f s, %d quadros novos%c", why, pace_ms(pace_now() - g_def_t0), g_def_frames, 10);
 }
 int64_t pace_defer_target(int64_t call_entry) {
@@ -255,14 +256,19 @@ int64_t pace_defer_target(int64_t call_entry) {
     if (alvo > g_def_off) g_def_off = alvo; else g_def_off = std::max(alvo, g_def_off - 0.1);   /* sobe na hora (o real nunca atrasa), desce devagar (a malha de fase acompanha) */
     return g_exit_qpc + step() + (int64_t)(g_def_off * (double)g_freq.QuadPart / 1000.0);
 }
+/* Histerese (TF3, 2026-11-24): no campo do TF3 em 4x a GPU fica no limite e o modo entrava e saia a cada poucos segundos (44 vezes numa
+ * sessao; cada entrada custa uma imagem de 33 ms e cada saida um quadro sem intermediario: o tranco que o jogador ve como borrao ao correr).
+ * Voltar ao modo ate 20 s depois de sair dobra o tempo minimo nele (2, 4, 8, 16, ate 32 s); 60 s seguidos sem voltar zeram a conta. */
+static int defer_min_frames(void) { return 60 << std::min(g_def_streak, 4); }
 void pace_defer_need(double need_ms) {
     g_def_need[g_def_ni++ % 45] = need_ms; g_def_frames++;
-    if (g_def_force || g_def_frames < 60 || g_def_ni < 45) return;
+    if (g_def_force || g_def_frames < defer_min_frames() || g_def_ni < 45) return;
     double mx = 0; for (double v : g_def_need) mx = std::max(mx, v);
     if (mx <= 12.5) pace_defer_reset("a GPU voltou a terminar o intermediario a tempo");
 }
 static void defer_enter(void) {
     g_def = true; g_def_frames = 0; g_def_ni = 0; g_def_wi = 0; g_def_n++; g_def_t0 = pace_now();
+    if (g_def_exit_t) { const double fora = pace_ms(g_def_t0 - g_def_exit_t); g_def_streak = fora < 20000.0 ? g_def_streak + 1 : fora > 60000.0 ? 0 : g_def_streak; }
     g_def_off = std::min(pace_ms(step()) - 0.7, std::max(g_off_ms, g_phi_ms));   /* comeca na fase de agora: as apresentacoes ficam no mesmo lugar em relacao ao monitor */
     if (g_dbg || g_def_n <= 50) fprintf(stderr, "[ritmo] modo adiado: intermediarios atrasados em sequencia (jogo/GPU sem folga na chamada); intermediario na chamada seguinte, 60 constantes com +16,7 ms de latencia (%u vez(es))%c", g_def_n, 10);
 }
