@@ -141,6 +141,7 @@ def main():
         run(['g++', '-std=c++17', '-O2', '-DPSP_TRACE', '-DTF_GAME_ID="ULES-00600"', '-DTF_APP_VERSION="%s"' % appver, '-Wall', '-Wno-misleading-indentation', '-Iruntime', '-Iruntime/core', '-Iruntime/hle', '-Iruntime/gpu', '-Iruntime/ui', '-Iruntime/audio', '-Iruntime/mods', '-o', exe] + srcs + [res,
              '-static', '-mwindows', '-lwinhttp', '-ldwmapi', '-lgdi32', '-luser32', '-lcomdlg32', '-lshell32', '-lwinmm', '-ldinput8', '-ldxguid', '-lsynchronization', '-ld3d11', '-ldxgi', '-ld3dcompiler',
              '-lole32', '-loleaut32', '-luuid', '-lwindowscodecs', '-lgdiplus'], env=env)
+        run(['strip', exe], env=env)   # symbol table only (crash addr2line needs the dev build): -2.5 MB, keeps the zip under 10 MB
     elif not os.path.exists(exe):
         sys.exit('--no-build needs an exe; build once without it')
     if os.path.isfile('assets/branding/yugioh.png'):
