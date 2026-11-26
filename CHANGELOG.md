@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 ## [0.8.0] - 2026-11-26
 
 ### Added
-- **Recomp Achievements** (RecompLauncher): 18 Tag Force 3 achievements, from duel wins, win streaks, cards collected and DP earned
+- **Recomp Achievements** (RecompLauncher): 23 Tag Force 3 achievements, from duel wins, win streaks, Duelist Level, cards collected and DP earned
   (read from the save) to the staff roll, Exodia and Destiny Board wins (from the movies the game plays). Only active when started
   from RecompLauncher; save states, fast-forward and "Unlock everything" make unlocks Casual. See docs/ACHIEVEMENTS.md.
 

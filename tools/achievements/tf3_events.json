@@ -23,6 +23,11 @@
     {"id": 15, "title": "Graduation Day",       "description": "Finish the story and watch the staff roll",            "points": 50, "type": "win", "event": "credits"},
     {"id": 16, "title": "Encore",               "description": "Watch the second staff roll",                          "points": 25, "event": "credits_2"},
     {"id": 17, "title": "The Forbidden One",    "description": "Win a duel by assembling Exodia",                      "points": 25, "event": "exodia_win"},
-    {"id": 18, "title": "Destiny Spells Doom",  "description": "Win a duel with Destiny Board",                        "points": 25, "event": "destiny_board_win"}
+    {"id": 18, "title": "Destiny Spells Doom",  "description": "Win a duel with Destiny Board",                        "points": 25, "event": "destiny_board_win"},
+    {"id": 19, "title": "Freshman Duelist",     "description": "Reach Duelist Level 10",                               "points": 5,  "event": "level_10"},
+    {"id": 20, "title": "Sophomore Duelist",    "description": "Reach Duelist Level 20",                               "points": 10, "event": "level_20"},
+    {"id": 21, "title": "Senior Duelist",       "description": "Reach Duelist Level 30",                               "points": 10, "event": "level_30"},
+    {"id": 22, "title": "Honor Student",        "description": "Reach Duelist Level 40",                               "points": 25, "event": "level_40"},
+    {"id": 23, "title": "Valedictorian",        "description": "Reach Duelist Level 50",                               "points": 50, "event": "level_50", "bonus": true}
   ]
 }

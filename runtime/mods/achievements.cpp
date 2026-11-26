@@ -7,6 +7,7 @@
  *   - the save the game writes (and loads): the stats block and the card table, read with the offsets below;
  *   - the movies the game opens: staff roll (story ending), Exodia and Destiny Board wins.
  * TF3 save (DATA0, 0x20000 bytes, plain), checked against the game's own screens (List of Duelists, Card Album):
+ *   +0x0FDF4 u32 duelist level - 1   +0x0FDF8 u32 duelist EXP (Status screen)
  *   +0x0FDFC u32 current DP          +0x0FE00 u32 DP earned in total (never goes down)
  *   +0x10F10 u32 wins, losses, draws, current win streak, best win streak, current losing streak
  *   +0x10F3C + (No.-1)*8: u16 wins, losses, draws against each duelist (List of Duelists)
@@ -56,6 +57,9 @@ void ach_save(const uint8_t *d, size_t n, bool loaded) {
     thresholds(best_streak, "streak", S, 3);
     thresholds(cards, "cards", C, 4);
     thresholds(dp_total, "dp", D, 2);
+    const uint32_t level = u32le(d + 0x0FDF4) + 1;   /* Status screen "Duelist Level" (the save keeps it from 0) */
+    static const uint32_t L[] = {10, 20, 30, 40, 50};
+    if (level <= 99) thresholds(level, "level", L, 5);
     static uint32_t last_wins = ~0u;
     if (wins != last_wins) { last_wins = wins; char b[64]; snprintf(b, sizeof b, "%u wins, %u cards", wins, cards); rl_ach_presence(b); }
 }
