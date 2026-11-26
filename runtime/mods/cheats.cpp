@@ -246,7 +246,8 @@ static void mult_quadro(void) {   /* L + R + CIMA/BAIXO em qualquer tela */
 /* ------------------------------------------------------------------ 3. Fast-forward */
 static uint64_t g_speed_show_until;
 static int speed_get(void) { return g_speed; }
-static void speed_set(int v) { g_speed = std::max(1, std::min(SPEED_MAX, v)); A->set_speed(g_speed); A->log("fast-forward = %dx", g_speed); }
+extern void ach_casual(const char *);
+static void speed_set(int v) { g_speed = std::max(1, std::min(SPEED_MAX, v)); if (g_speed > 1) ach_casual("speedhack"); A->set_speed(g_speed); A->log("fast-forward = %dx", g_speed); }
 static void speed_quadro(void) {   /* L + R + LEFT/RIGHT on any screen */
     static uint32_t prev;
     const uint32_t b = A->buttons(), novo = b & ~prev; prev = b;
@@ -335,6 +336,7 @@ static int unlock_recipes(TfCpu *c) {
 }
 static const int32_t DP_MAX = 999999999;   /* the game's cap */
 static void unlock_all(TfCpu *c) {
+    ach_casual("cheats");
     const int cards = unlock_cards(c), packs = unlock_packs(), duelists = unlock_duelists(), recipes = unlock_recipes(c);
     uint32_t &story = *(uint32_t *)A->mem(SAVE + SAVE_STORY_PROGRESS);
     if (story < STORY_PART_3) story = STORY_PART_3;
@@ -363,7 +365,7 @@ static int state_slot_get(void) { return g_state_slot; }
 static void state_slot_set(int v) { g_state_slot = std::max(1, std::min(SAVESTATE_SLOTS, v)); }
 static int state_get(void) { return 0; }   /* one-shot menu items: always shown unchecked */
 static void state_save_set(int v) { if (v) savestate_request(g_state_slot - 1, false); }
-static void state_load_set(int v) { if (v) savestate_request(g_state_slot - 1, true); }
+static void state_load_set(int v) { if (v) { ach_casual("save_state"); savestate_request(g_state_slot - 1, true); } }
 
 /* ------------------------------------------------------------------ */
 /* Deck editor and BOOT validation use separate checks. Free copies imply no
@@ -419,7 +421,7 @@ int cheats_init_generic(const TfModApi *api) {
     A->add_slider(L"Save state s&lot", L"", 1, SAVESTATE_SLOTS, 1, state_slot_get, state_slot_set);
     A->add_toggle(L"Save sta&te", VK_F1, state_get, state_save_set);
     A->add_toggle(L"Load state", VK_F12, state_get, state_load_set);
-    g_speed = g_speed_start; if (g_speed > 1) A->set_speed(g_speed);
+    g_speed = g_speed_start; if (g_speed > 1) { A->set_speed(g_speed); ach_casual("speedhack"); }
     g_generic = true;
     A->log("Cheats loaded (this game: fast-forward with L + R + Left/Right, save states F1/F12)");
     return 0;
@@ -438,7 +440,7 @@ int cheats_init(const TfModApi *api) {   /* called by plugins_load; non-zero = n
     A->add_slider(L"Save state s&lot", L"", 1, SAVESTATE_SLOTS, 1, state_slot_get, state_slot_set);
     A->add_toggle(L"Save sta&te", VK_F1, state_get, state_save_set);
     A->add_toggle(L"Load state", VK_F12, state_get, state_load_set);
-    g_speed = g_speed_start; if (g_speed > 1) A->set_speed(g_speed);
+    g_speed = g_speed_start; if (g_speed > 1) { A->set_speed(g_speed); ach_casual("speedhack"); }
     A->hook(F_QUADRO, hk_quadro);
     A->hook(F_RECOMPENSA, hk_recompensa);
     A->hook(F_NUMERO, hk_numero);

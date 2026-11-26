@@ -22,6 +22,8 @@ story and free duels (including Field Spells and damage effects on the GPU), Fre
 quiz, deck edit, shop and saves. Not tested yet: every partner's route, the reversi / throw / blackjack minigames. Network/ad-hoc modes are
 not supported. The behavior mods and the Enhanced Textures pack below were made for **Tag Force 1** and stay switched off in TF3.
 
+**Achievements:** started from [RecompLauncher](https://recomplauncher.com), the game supports Recomp Achievements (wins, streaks, cards, DP, staff roll, Exodia...). See [`docs/ACHIEVEMENTS.md`](docs/ACHIEVEMENTS.md).
+
 **Quick play:** download `TagForce3Recomp-<version>-win64.zip` from [Releases](../../releases), extract it, run `TagForce3Recomp.exe`,
 click **Select ISO...**, pick your Tag Force 3 ISO (ULES-01183) and click **Install and play**. The first start translates the game
 (about 2 minutes, only once). F1 saves a state, F12 loads it; L+R+Left/Right toggles fast-forward (Cheats on in the launcher).

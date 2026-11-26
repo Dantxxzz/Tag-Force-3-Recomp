@@ -4,6 +4,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-26
+
+### Added
+- **Recomp Achievements** (RecompLauncher): 18 Tag Force 3 achievements, from duel wins, win streaks, cards collected and DP earned
+  (read from the save) to the staff roll, Exodia and Destiny Board wins (from the movies the game plays). Only active when started
+  from RecompLauncher; save states, fast-forward and "Unlock everything" make unlocks Casual. See docs/ACHIEVEMENTS.md.
+
+### Fixed
+- The exe reported version 0.6.0 to the launcher's update check (the 0.7.0 entry was missing here).
+
+## [0.7.0] - 2026-11-26
+
+### Added
+- **Yu-Gi-Oh! GX Tag Force 3** (ULES-01183): story, duels, Free Duel, deck edit, shop, quiz and minigames, tested through one story run.
+- Duel effects that blend with 2x alpha (damage, Field Spells such as Neo Space) render on the GPU (dual-source blending) on Direct3D 11 and Vulkan.
+
+### Fixed
+- Freeze when skipping the Tag Force 3 intro (invalid thread priority is now refused, as on the PSP).
+
 ## [0.6.0] - 2026-11-02
 
 ### Added

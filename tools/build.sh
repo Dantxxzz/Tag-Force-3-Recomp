@@ -32,8 +32,9 @@ for s in $CPPSRCS; do
   [ $need = 1 ] && TODO="$TODO $s:$o"
 done
 if [ -n "$TODO" ]; then printf '%s\n' $TODO | tr ':' ' ' | xargs -P ${JOBS:-$(nproc)} -L1 sh tools/build/cc_one.sh; fi
+sh tools/build/rl_ach_lib.sh $OD/rl_ach.a   # Recomp Achievements SDK (C), see runtime/mods/achievements.cpp
 EXE="${OUT:-$PKG/TagForceRecomp.exe}"
-g++ -o "$EXE" $CPPOBJS gen/pkg/app_res.o -static -mwindows -lwinhttp -ldwmapi -lgdi32 -luser32 -lcomdlg32 -lshell32 -lwinmm -ldinput8 -ldxguid -lsynchronization -ld3d11 -ldxgi -ld3dcompiler -lole32 -loleaut32 -luuid -lwindowscodecs -lgdiplus
+g++ -o "$EXE" $CPPOBJS gen/pkg/app_res.o $OD/rl_ach.a -static -mwindows -lwinhttp -ldwmapi -lgdi32 -luser32 -lcomdlg32 -lshell32 -lwinmm -ldinput8 -ldxguid -lsynchronization -ld3d11 -ldxgi -ld3dcompiler -lole32 -loleaut32 -luuid -lwindowscodecs -lgdiplus
 if [ -z "$OUT" ]; then
   [ -d $PKG/tcc ] || python tools/package_release.py --no-build --version dev --out gen/pkg   # first time: tcc, tools/python, DLLs, mods, docs
   cp $PKG/TagForceRecomp.exe $PKG/TagForceRecomp_bg.exe 2>/dev/null || echo "note: TagForceRecomp_bg.exe is in use (a replay is running?): replays keep the previous build"

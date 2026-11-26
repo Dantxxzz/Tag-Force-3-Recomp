@@ -33,7 +33,9 @@ static void savedata_run(uint32_t p) {
     case 0: case 2: case 4: {   /* (auto)load */
         FILE *f = fopen(file.c_str(), "rb");
         if (!f) { result = (int32_t)0x80110306; break; }
-        size_t n = fread(mem_ptr(buf), 1, bufsz, f); fclose(f); wr32(p + 0x7c, (uint32_t)n); break; }
+        size_t n = fread(mem_ptr(buf), 1, bufsz, f); fclose(f); wr32(p + 0x7c, (uint32_t)n);
+        { extern void ach_save(const uint8_t *, size_t, bool); ach_save((const uint8_t *)mem_ptr(buf), n, true); }   /* achievements read the stats of the loaded save */
+        break; }
     case 1: case 3: case 5: {   /* (auto)save */
         /* grava num .tmp e troca no fim: se o jogo fechar/travar no meio, o save anterior continua inteiro */
         mkdirs(dir); std::string tmp = file + ".tmp"; FILE *f = fopen(tmp.c_str(), "wb");
@@ -43,6 +45,7 @@ static void savedata_run(uint32_t p) {
         ok = fflush(f) == 0 && _commit(_fileno(f)) == 0 && ok;   /* dados no disco ANTES da troca de nome: numa queda de energia o nome novo nao aponta para um arquivo vazio */
         ok = (fclose(f) == 0) && ok;
         if (!ok || !MoveFileExA(tmp.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(tmp.c_str()); result = (int32_t)0x80110307; }
+        else { extern void ach_save(const uint8_t *, size_t, bool); ach_save((const uint8_t *)mem_ptr(buf), want, false); }   /* achievements: wins, streaks, cards, DP */
         break; }
     case 7: case 9: case 10: RemoveDirectoryA(dir.c_str()); break;
     case 8: {   /* SIZES: espaco livre do memory stick + tamanho do save atual. Sem isso o jogo le 0 KB livres e nao grava.

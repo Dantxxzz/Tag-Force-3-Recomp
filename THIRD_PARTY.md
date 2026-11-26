@@ -10,6 +10,7 @@ This project's own code and documentation are under the [MIT license](LICENSE). 
 | [Python](https://www.python.org/) embeddable package (3.11) | runs the Allegrex -> C translator on the player's machine; shipped unmodified in the release zip | PSF License |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`) | runs the small language model of the Better AI mod; distributed with the **mod package**, not in this repository | MIT |
 | Qwen2.5-0.5B-Instruct (Alibaba Cloud) | base model that the Better AI mod fine-tunes with LoRA; the fine-tuned weights are distributed with the mod package, not in this repository | Apache-2.0 |
+| [Recomp Achievements](https://github.com/elripalda/RecompAchievements) SDK (`third_party/rl_achievements`, with [rcheevos](https://github.com/RetroAchievements/rcheevos) and [cJSON](https://github.com/DaveGamble/cJSON)) | achievements in RecompLauncher (docs/ACHIEVEMENTS.md); compiled into the exe, does nothing outside RecompLauncher | Recomp Achievements License 1.0 (free for games); rcheevos and cJSON: MIT |
 | [PPSSPP](https://www.ppsspp.org/) | **read-only reference** for hardware behavior and for the texture-pack format; **no code is copied** | GPL-2.0+ |
 | Microsoft Windows APIs, Direct3D 11, [Vulkan](https://www.vulkan.org/) | rendering and platform | platform / Khronos terms |
 | XXH64 (Yann Collet's public algorithm) | hash used by PPSSPP-format texture packs; **own implementation** in `runtime/core/xxh.h`, no xxHash code copied | — |

@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "game": "yu-gi-oh-gx-tag-force-3-recomp",
+  "source": "events",
+  "console": "psp",
+  "copies": ["ULES-01183"],
+  "versions": ">=0.8.0",
+  "achievements": [
+    {"id": 1,  "title": "First Victory",        "description": "Win your first duel",                                  "points": 5,  "type": "progression", "event": "wins_1"},
+    {"id": 2,  "title": "Rising Duelist",       "description": "Win 10 duels",                                         "points": 10, "event": "wins_10"},
+    {"id": 3,  "title": "Ace Duelist",          "description": "Win 50 duels",                                         "points": 25, "event": "wins_50"},
+    {"id": 4,  "title": "Academy Legend",       "description": "Win 100 duels",                                        "points": 25, "event": "wins_100"},
+    {"id": 5,  "title": "Unstoppable",          "description": "Win 250 duels",                                        "points": 50, "event": "wins_250", "bonus": true},
+    {"id": 6,  "title": "On a Roll",            "description": "Win 5 duels in a row",                                 "points": 5,  "event": "streak_5"},
+    {"id": 7,  "title": "Hot Streak",           "description": "Win 10 duels in a row",                                "points": 10, "event": "streak_10"},
+    {"id": 8,  "title": "Undefeated",           "description": "Win 20 duels in a row",                                "points": 25, "event": "streak_20"},
+    {"id": 9,  "title": "Collector",            "description": "Own 100 different cards",                              "points": 5,  "event": "cards_100"},
+    {"id": 10, "title": "Card Hoarder",         "description": "Own 500 different cards",                              "points": 10, "event": "cards_500"},
+    {"id": 11, "title": "Full Binder",          "description": "Own 1,000 different cards",                            "points": 25, "event": "cards_1000"},
+    {"id": 12, "title": "Card Master",          "description": "Own 2,000 different cards",                            "points": 50, "event": "cards_2000", "bonus": true},
+    {"id": 13, "title": "Big Earner",           "description": "Earn 100,000 DP in total",                             "points": 10, "event": "dp_100000"},
+    {"id": 14, "title": "DP Tycoon",            "description": "Earn 500,000 DP in total",                             "points": 25, "event": "dp_500000", "bonus": true},
+    {"id": 15, "title": "Graduation Day",       "description": "Finish the story and watch the staff roll",            "points": 50, "type": "win", "event": "credits"},
+    {"id": 16, "title": "Encore",               "description": "Watch the second staff roll",                          "points": 25, "event": "credits_2"},
+    {"id": 17, "title": "The Forbidden One",    "description": "Win a duel by assembling Exodia",                      "points": 25, "event": "exodia_win"},
+    {"id": 18, "title": "Destiny Spells Doom",  "description": "Win a duel with Destiny Board",                        "points": 25, "event": "destiny_board_win"}
+  ]
+}

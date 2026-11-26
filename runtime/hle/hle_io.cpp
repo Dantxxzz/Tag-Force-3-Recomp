@@ -63,6 +63,7 @@ static int64_t do_open_(const std::string &path, uint32_t flags) {
         if (flags & 0x0002) return 0x80010001u;   /* escrita em ISO */
         f.kind = File::ISO; f.lba = lba; f.size = size;
         { extern void mpeg_movie_opened(uint32_t); mpeg_movie_opened(lba); }   /* video substituto de um mod (hle_mpeg.cpp) */
+        { extern void ach_disc_file_opened(uint32_t); ach_disc_file_opened(lba); }   /* achievements: staff roll, Exodia, Destiny Board movies */
         uint64_t msize;
         if (mods_open(lba, &f.fp, &f.base, &msize)) { f.kind = File::MOD; f.size = (uint32_t)std::min<uint64_t>(msize, 0xffffffffu); }
     } else if (dev == "ms0" || dev == "fatms" || dev == "host0") {

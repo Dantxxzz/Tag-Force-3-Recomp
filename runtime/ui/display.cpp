@@ -757,6 +757,7 @@ void display_present(void) {
     frame_stats();
     { QueryPerformanceCounter(&g_tail0); g_tail_slept0 = pace_slept_peek_ms(); g_tail_on = true; }   /* inicio da apresentacao deste quadro (tail_end, no fim da chamada) */
     plugins_host_frame();  /* Cheats in games without a frame hook (TF3): L + R + Left/Right fast-forward */
+    { extern void ach_frame(void); ach_frame(); }   /* Recomp Achievements: talks to RecompLauncher (nothing outside it) */
     marcas_processar();   /* F7/F8: caixa de nota (pausa o jogo) e, se confirmada, a marca; a pausa sai das estatisticas do quadro seguinte (g_pausa_ms) */
     static bool ff_off = getenv("TF_NO_LOADING_FF") != nullptr;
     audio_out_skip(g_loading_run >= 12 && !ff_off);   /* the loading screens drop their audio; the Cheats fast-forward time-stretches it (audio_out.cpp) */
