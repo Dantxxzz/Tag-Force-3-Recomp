@@ -22,6 +22,7 @@ extern "C" { extern uint32_t g_trace[1024]; extern uint32_t g_trace_i; }
 #include <stdlib.h>
 #include <math.h>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <algorithm>
 #include <memory>
@@ -1338,11 +1339,15 @@ static bool gpu_shadow_pass_impl(const PrimJob &j, GFbRec *f) {
     }
     if (why == 3 && g_gpu_dbg) { static int pm; if (pm++ < 8) fprintf(stderr, "[pmask] %08x blend=%d tex=%d st=%d z=%d/%d prim=%d n=%d" "%c", R.pmask, R.blend, R.tex, R.st, R.ztest, R.zwrite, j.type, (int)j.count, 10); }
     if (why == 2 && g_gpu_dbg) { static int pn; if (pn++ < 12) fprintf(stderr, "[stencil] sem suporte: func=%u ref=%u mask=%u op=%u/%u/%u psm=%d stOk=%d gpu=%d blend=%d tex=%d z=%d/%d prim=%d\n", R.sfunc, R.sref, R.smask, R.sfail, R.szfail, R.szpass, R.psm, (int)f->stOk, (int)gpu_has_stencil(), R.blend, R.tex, R.ztest, R.zwrite, j.type); }
-    uint32_t fix = 0, sfixc = 0; bool twofix = false;
+    uint32_t fix = 0, sfixc = 0; bool twofix = false, src2a = false;
     if (!why && R.blend && !R.clear) {
         bool sfix = R.bsf >= 10, dfix = R.bdf >= 10, sdbl = R.bsf == 6 || R.bsf == 7, ddbl = R.bdf == 6 || R.bdf == 7;
         if (R.beq == 5) why = 4;
         else if (R.bsf == 8 || R.bsf == 9 || R.bdf == 8 || R.bdf == 9) why = 5;
+        /* 2*srcA on the source with srcA / 1-srcA on the destination (damage hit and field-spell effects in the duel): the shader
+         * multiplies RGB by min(1, 2a) (the native raster's factor) and the source factor becomes ONE, so the destination still sees the plain
+         * alpha. Before, these draws fell back to the CPU raster for the whole frame (~22 ms). */
+        else if (R.bsf == 6 && (R.bdf == 2 || R.bdf == 3)) src2a = true;
         else if (ddbl || (sdbl && (R.bdf == 2 || R.bdf == 3))) why = 6;
         fix = sfix ? CMD(0xe0) : CMD(0xe1);
         if (sfix && dfix && CMD(0xe0) != CMD(0xe1)) { fix = CMD(0xe1); sfixc = CMD(0xe0); twofix = true; }
@@ -1354,10 +1359,12 @@ static bool gpu_shadow_pass_impl(const PrimJob &j, GFbRec *f) {
         if (!tex && R.tpsm == 4 && j.type == 6 && j.through) tex = hd_font_tex(j);   /* texto: atlas da fonte em alta resolucao (hdfont.cpp) */
         if (!tex) { tex = gpu_tex_bind(f->isRtt); if (!tex) why = (R.tw > 1024 || R.th > 1024) ? 9 : 8; }
     }
+    if (why && g_gpu_dbg) { extern uint64_t display_frames(void); static std::set<uint64_t> seen; const uint64_t k = (uint64_t)why | (uint64_t)R.bsf << 4 | (uint64_t)R.bdf << 8 | (uint64_t)R.beq << 12 | (uint64_t)R.tpsm << 16 | (uint64_t)R.tex << 20 | (uint64_t)R.st << 21 | (uint64_t)R.pmask << 24;
+      if (seen.size() < 200 && seen.insert(k).second) fprintf(stderr, "[gpu-why] %s: bsf=%u bdf=%u beq=%u fix=%06x/%06x tex=%d tpsm=%u taddr=%08x %ux%u bw=%u prim=%d n=%d through=%d rtt=%d quadro=%llu%c", g_gpu_why[why], R.bsf, R.bdf, R.beq, CMD(0xe0), CMD(0xe1), (int)R.tex, R.tpsm, R.taddr, R.tw, R.th, R.tbw, j.type, (int)j.count, (int)j.through, (int)f->isRtt, (unsigned long long)display_frames(), 10); }
     if (why) { f->stale = true; interp_taint(f->id); g_gpu_stat[why]++; return false; }
     GpuState gs; memset(&gs, 0, sizeof gs);
     gs.fb = f->id; gs.ztest = R.ztest; gs.zwrite = R.zwrite; gs.zfunc = R.zfunc; gs.clear = R.clear ? (R.clear & 0x700) : 0;
-    gs.blend = R.blend; gs.bsf = twofix ? 11 : R.bsf >= 10 ? 10 : R.bsf; gs.sfix = sfixc; gs.bdf = R.bdf >= 10 ? 10 : R.bdf; gs.beq = R.beq; gs.fix = fix;
+    gs.blend = R.blend; gs.bsf = src2a ? 12 : twofix ? 11 : R.bsf >= 10 ? 10 : R.bsf; gs.sfix = sfixc; gs.bdf = R.bdf >= 10 ? 10 : R.bdf; gs.beq = R.beq; gs.fix = fix;
     gs.atest = R.atest; gs.afunc = R.afunc; gs.aref = R.aref; gs.amask = R.amask;
     if (tex) { gs.tex = tex; gs.tw = (tex & GPU_FBTEX) ? fbt_w : R.tw; gs.th = (tex & GPU_FBTEX) ? fbt_h : R.th; gs.tfn = R.tfn; gs.talpha = R.talpha; gs.tdbl = R.tdbl; gs.tenv = R.tenv; gs.linear = R.linear; gs.clampu = R.clampu; gs.clampv = R.clampv; { static const char *nl = getenv("TF_DBG_NOLINEAR"); if (nl) gs.linear = 0; } }
     Scissor sc = scissor(); gs.sx1 = sc.x1; gs.sy1 = sc.y1; gs.sx2 = sc.x2; gs.sy2 = sc.y2;

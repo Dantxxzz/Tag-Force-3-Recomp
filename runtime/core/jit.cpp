@@ -98,7 +98,8 @@ bool jit_init(void) {
     const bool trace = !getenv("TF_JIT_NOTRACE"), ftrace = getenv("TF_JIT_FTRACE") != nullptr;   /* no TRC function trace / TF_FTRACE bisection hooks */
     const std::wstring cache = gen + L"jitcache\\";
     const bool use_cache = !getenv("TF_JIT_NOCACHE") && tcc_path(cache).find('?') == std::string::npos;   /* '?': the path has characters TinyCC cannot open */
-    uint64_t seed = (trace ? 1 : 0) | (ftrace ? 2 : 0);
+    const bool watch = getenv("WATCH_ADDR") != nullptr;
+    uint64_t seed = (trace ? 1 : 0) | (ftrace ? 2 : 0) | (watch ? 4 : 0);
     { const char *i = getenv("TF_JIT_INC"); const std::string h = read_all((i ? to_wide(i) : exe_dir() + L"include") + L"\\psp_rt.h"); seed = xxh64(h.data(), h.size(), seed);
       WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExW((tccdir + L"libtcc.dll").c_str(), GetFileExInfoStandard, &a)) seed ^= ((uint64_t)a.nFileSizeHigh << 32 | a.nFileSizeLow) * 0x9E3779B97F4A7C15ull; }
     if (use_cache) CreateDirectoryW(cache.c_str(), nullptr);
@@ -115,6 +116,7 @@ bool jit_init(void) {
             T.errf(s, nullptr, tcc_error); T.libpath(s, tcc_path(tccdir).c_str()); T.opts(s, "-w -nostdinc");
             T.inc(s, incdir.c_str()); T.inc(s, (tcc_path(tccdir) + "include").c_str()); T.otype(s, otype);
             if (trace) T.def(s, "PSP_TRACE", "1");
+            if (watch) T.def(s, "PSP_WATCH", "1");    /* WATCH_ADDR (host.cpp): the store watch in every function entry */
             if (ftrace) T.def(s, "TF_FTRACE", "1");   /* bisection tool only (TF_FTRACE_FILE): it makes every function entry and every guest store a call */
             return s;
         };

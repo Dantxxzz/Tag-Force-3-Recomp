@@ -319,6 +319,7 @@ static VkBlendFactor map_factor(uint32_t f, bool is_src) {
     case 4: return VK_BLEND_FACTOR_DST_ALPHA;
     case 5: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
     case 11: return VK_BLEND_FACTOR_ONE;
+    case 12: return VK_BLEND_FACTOR_ONE;   /* source = 2*alpha, applied in the shader (RGB * 2a) */
     default: return VK_BLEND_FACTOR_CONSTANT_COLOR;
     }
 }
@@ -650,7 +651,7 @@ static void record_pend(void) {
     pc.uvr[0] = s.cu0; pc.uvr[1] = s.cv0; pc.uvr[2] = s.cu1; pc.uvr[3] = s.cv1;
     pc.aconst = s.aconst & 255;
     pc.tfn = s.tfn; pc.afunc = s.afunc; pc.aref = s.aref; pc.amask = s.amask;
-    pc.aover = (s.blend && s.bsf == 6) ? 1 : (s.blend && s.bsf == 7) ? 2 : (s.blend && s.bsf == 11) ? 3 : 0;
+    pc.aover = (s.blend && s.bsf == 6) ? 1 : (s.blend && s.bsf == 7) ? 2 : (s.blend && s.bsf == 11) ? 3 : (s.blend && s.bsf == 12) ? 4 : 0;
     pc.sidx = (s.linear ? 4u : 0u) | (s.clampu ? 2u : 0u) | (s.clampv ? 1u : 0u);
     pc.tsz[0] = (float)s.tw; pc.tsz[1] = (float)s.th;
     pc.sfix[0] = (s.sfix & 255) / 255.f; pc.sfix[1] = ((s.sfix >> 8) & 255) / 255.f; pc.sfix[2] = ((s.sfix >> 16) & 255) / 255.f;

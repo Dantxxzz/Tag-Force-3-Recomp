@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 #include "menu.h"
@@ -390,6 +391,53 @@ static void tail_end(void) {   /* fim da apresentacao (antes do sono da saida): 
     LARGE_INTEGER t, f; QueryPerformanceCounter(&t); QueryPerformanceFrequency(&f);
     g_tail_ms = std::max(0.0, (double)(t.QuadPart - g_tail0.QuadPart) * 1000.0 / (double)f.QuadPart - (pace_slept_peek_ms() - g_tail_slept0));
 }
+/* TF_CPUPROF=1 (pesquisa): amostra a thread do jogo a cada ~0,5 ms (ultima funcao do jogo que entrou + rip, se estiver no exe = HLE/runtime);
+ * num quadro pesado com a parte "jogo (CPU)" acima de 12 ms imprime as funcoes mais amostradas daquele quadro ([cpuprof]) */
+extern "C" { extern uint32_t g_trace[1024]; extern uint32_t g_trace_i; }
+struct CpuSample { uint32_t fn; uint64_t rip; };
+static CpuSample g_cs[1 << 16]; static volatile LONG g_cs_n; static HANDLE g_cs_thr; static LONG g_cs_frame0;
+static DWORD WINAPI cpuprof_main(LPVOID) {
+    timeBeginPeriod(1);
+    uint8_t *base = (uint8_t *)GetModuleHandleA(nullptr); const uint64_t size = 64ull << 20;
+    for (;;) {
+        LARGE_INTEGER t0, f, t; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&t0);
+        do { YieldProcessor(); QueryPerformanceCounter(&t); } while ((t.QuadPart - t0.QuadPart) * 2000 < f.QuadPart);
+        CONTEXT cx = {}; cx.ContextFlags = CONTEXT_CONTROL;
+        if (SuspendThread(g_cs_thr) == (DWORD)-1) continue;
+        const uint32_t fn = g_trace[(g_trace_i - 1) & 1023]; uint64_t rip = 0;
+        if (GetThreadContext(g_cs_thr, &cx)) rip = cx.Rip;
+        ResumeThread(g_cs_thr);
+        const LONG i = g_cs_n; g_cs[i & 0xffff] = {fn, rip}; g_cs_n = i + 1;
+    }
+}
+static bool cpuprof_on(void) {
+    static const bool on = getenv("TF_CPUPROF") != nullptr; static bool started;
+    if (on && !started) { started = true; DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_cs_thr, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        HANDLE h = CreateThread(nullptr, 0, cpuprof_main, nullptr, 0, nullptr); SetThreadPriority(h, THREAD_PRIORITY_TIME_CRITICAL); }
+    return on;
+}
+static void cpuprof_report(uint64_t frame, double cpu_ms) {
+    const LONG n1 = g_cs_n, n0 = std::max(g_cs_frame0, n1 - 0xffff);
+    /* rip -> guest function: the JIT'd host address of every function of the loaded modules, sorted (code between two entries belongs to the first) */
+    static std::vector<std::pair<uint64_t, uint32_t>> hostmap; static unsigned hm_n;
+    { unsigned nm; const GenModule *gm = gen_modules(&nm); unsigned tot_f = 0; for (unsigned i = 0; i < nm; i++) tot_f += gm[i].nfns;
+      if (tot_f != hm_n) { hm_n = tot_f; hostmap.clear(); for (unsigned i = 0; i < nm; i++) for (unsigned k = 0; k < gm[i].nfns; k++) hostmap.push_back({(uint64_t)(void *)gm[i].fns[k].fn, gm[i].fns[k].addr}); std::sort(hostmap.begin(), hostmap.end()); } }
+    uint8_t *ebase = (uint8_t *)GetModuleHandleA(nullptr);
+    std::map<uint32_t, int> byfn, byrip; int tot = 0, inexe = 0;
+    for (LONG i = n0; i < n1; i++) {
+        const CpuSample &c = g_cs[i & 0xffff]; tot++;
+        if (c.rip - (uint64_t)ebase < (64ull << 20)) { inexe++; byrip[(uint32_t)(c.rip - (uint64_t)ebase) & ~0xfffu]++; continue; }
+        auto it = std::upper_bound(hostmap.begin(), hostmap.end(), std::make_pair(c.rip, 0xffffffffu));
+        if (it != hostmap.begin() && c.rip - (it - 1)->first < (1u << 20)) byfn[(it - 1)->second]++; else byfn[0]++;
+    }
+    if (!tot) return;
+    std::vector<std::pair<int, uint32_t>> v; for (auto &kv : byfn) v.push_back({kv.second, kv.first}); std::sort(v.rbegin(), v.rend());
+    fprintf(stderr, "[cpuprof] quadro %llu (jogo %.1f ms, %d amostras, %d no exe):", (unsigned long long)frame, cpu_ms, tot, inexe);
+    for (size_t i = 0; i < v.size() && i < 8; i++) fprintf(stderr, " %08x=%d", v[i].second, v[i].first);
+    std::vector<std::pair<int, uint32_t>> r; for (auto &kv : byrip) r.push_back({kv.second, kv.first}); std::sort(r.rbegin(), r.rend());
+    if (!r.empty()) { fprintf(stderr, " | exe:"); for (size_t i = 0; i < r.size() && i < 4; i++) fprintf(stderr, " +%x=%d", r[i].second, r[i].first); }
+    fputc(10, stderr);
+}
 static void frame_stats(void) {
     static LARGE_INTEGER freq, last, ov0; static bool init; static int ovn; static double ovsum;
     LARGE_INTEGER now; QueryPerformanceCounter(&now);
@@ -418,8 +466,10 @@ static void frame_stats(void) {
             const double cpu = std::max(0.0, ms - g_div_ge_ms - g_pump_ms - g_pad_ms - g_div_tail_ms);   /* o resto da janela: emulacao da CPU do jogo e o que mais estiver nela */
             extern double g_gl_wait_us, g_q_wait_total_ms; static double gl0, q0w; const double glw = (g_gl_wait_us - gl0) / 1000.0, qw = g_q_wait_total_ms - q0w; gl0 = g_gl_wait_us; q0w = g_q_wait_total_ms;
             fprintf(stderr, "[perf] esperas neste quadro: trava da GPU %.1f ms, fila do Vulkan %.1f ms%c", glw, qw, 10);
-            fprintf(stderr, "[perf] divisao %llu: jogo (CPU) %.1f ms | GE %.1f | janela %.1f | controle %.1f | apresentacao do quadro anterior %.1f ms (inclui a espera do vblank)%c", (unsigned long long)g_frames, cpu, g_div_ge_ms, g_pump_ms, g_pad_ms, g_div_tail_ms, 10); }
+            fprintf(stderr, "[perf] divisao %llu: jogo (CPU) %.1f ms | GE %.1f | janela %.1f | controle %.1f | apresentacao do quadro anterior %.1f ms (inclui a espera do vblank)%c", (unsigned long long)g_frames, cpu, g_div_ge_ms, g_pump_ms, g_pad_ms, g_div_tail_ms, 10);
+            if (cpu > 12.0 && cpuprof_on()) cpuprof_report(g_frames, cpu); }
     }
+    if (cpuprof_on()) g_cs_frame0 = g_cs_n;
     g_modal_seen = false;
     {   /* automatic phase lock fallback: >= 4 frames over 25 ms in each of two consecutive windows of 600 frames (outside loading screens, not at 120 FPS) */
         static int win_n, win_heavy, bad_wins; static const int mode = tf_diag_opt("phase_lock", 1);

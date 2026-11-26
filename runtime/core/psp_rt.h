@@ -65,8 +65,12 @@ void psp_watch_hit(uint32_t fn, uint32_t before, uint32_t after);
 #ifdef TF_FTRACE
 void tf_ftrace(uint32_t a, CPU *c);   /* depuracao: grava cada entrada de funcao com um resumo dos registradores (jit.cpp / host.cpp) */
 #define TRC(a) (tf_ftrace(a, c), g_trace[g_trace_i++ & 1023] = (a), (g_watch && *(uint32_t *)(c->mem + ((g_watch) & 0x3FFFFFFFu)) != g_watch_val) ? psp_watch_hit((a), g_watch_val, *(uint32_t *)(c->mem + ((g_watch) & 0x3FFFFFFFu))) : (void)0)
-#else
+#elif defined(PSP_WATCH)
 #define TRC(a) (g_trace[g_trace_i++ & 1023] = (a), (g_watch && *(uint32_t *)(c->mem + ((g_watch) & 0x3FFFFFFFu)) != g_watch_val) ? psp_watch_hit((a), g_watch_val, *(uint32_t *)(c->mem + ((g_watch) & 0x3FFFFFFFu))) : (void)0)
+#else
+/* only the ring of recent functions (watchdog, crash report, profiler); the WATCH_ADDR check costs two more indirect loads per call and is compiled
+ * in only when WATCH_ADDR is set (jit.cpp defines PSP_WATCH) */
+#define TRC(a) (g_trace[g_trace_i++ & 1023] = (a))
 #endif
 #else
 #define TRC(a) ((void)0)

@@ -60,6 +60,13 @@ static std::vector<const GenModule *> g_modules;             /* modulos carregad
 static std::map<uint32_t, ImportEntry> g_imports;             /* stub -> import */
 static std::map<uint32_t, HleFn> g_bound;                     /* stub -> handler HLE */
 static std::map<uint32_t, void (*)(CPU *)> g_fn_cache;        /* endereco -> funcao recompilada */
+/* Direct-mapped front of the two map lookups in psp_call (g_bound, then g_fn_cache): the duel engine calls tiny BOOT helpers (card-ID checks,
+ * table reads) through import stubs hundreds of thousands of times per frame, and two std::map walks per call cost more than the helpers.
+ * Only addresses that resolved to a recompiled function are entered (never an HLE stub); cleared with g_fn_cache. */
+struct FastCall { uint32_t addr; void (*fn)(CPU *); };
+static FastCall g_fast[1 << 13];
+static inline FastCall &fast_slot(uint32_t addr) { return g_fast[(addr >> 2) & ((1 << 13) - 1)]; }
+static void fast_clear(void) { memset(g_fast, 0, sizeof g_fast); }
 static std::map<std::string, HleFn> &registry() { static std::map<std::string, HleFn> r; return r; }
 
 void hle_register(const char *name, HleFn fn) { registry()[name] = fn; }
@@ -91,11 +98,12 @@ void host_module_add(const GenModule *m) {
         auto it = registry().find(m->imps[i].name);
         if (it != registry().end()) g_bound[m->imps[i].stub] = it->second;
     }
+    fast_clear();
 }
 void host_module_remove(const GenModule *m) {
     g_modules.erase(std::remove(g_modules.begin(), g_modules.end(), m), g_modules.end());
     for (unsigned i = 0; i < m->nimps; i++) { g_imports.erase(m->imps[i].stub); g_bound.erase(m->imps[i].stub); }
-    g_fn_cache.clear();
+    g_fn_cache.clear(); fast_clear();
 }
 bool host_resolve_export(uint32_t nid, uint32_t *addr) {
     for (auto *m : g_modules) for (unsigned i = 0; i < m->nexps; i++)
@@ -131,6 +139,7 @@ void psp_call(CPU *c, uint32_t addr) {
     static const bool trace_init = [] { if (const char *e = getenv("TF_CALL_TRACE")) sscanf(e, "%x-%x", &trace_lo, &trace_hi); return true; }();
     (void)trace_init;
     if (trace_hi && addr >= trace_lo && addr < trace_hi) call_trace(c, addr);
+    { const FastCall &f = fast_slot(addr); if (f.addr == addr && f.fn) { f.fn(c); return; } }
     auto b = g_bound.find(addr);
     if (b != g_bound.end()) {
         static const bool trace = getenv("HLE_TRACE") != nullptr;
@@ -153,12 +162,12 @@ void psp_call(CPU *c, uint32_t addr) {
         if (trace) fprintf(stderr, "[hle]   -> %08x\n", c->r[2]);
         return;
     }
-    if (auto fn = find_fn(addr)) { fn(c); return; }
+    if (auto fn = find_fn(addr)) { fast_slot(addr) = {addr, fn}; fn(c); return; }
     auto im = g_imports.find(addr);
     if (im != g_imports.end()) {
         uint32_t target;
         if (host_resolve_export(im->second.nid, &target)) {          /* import de outro modulo do jogo (ex.: libehsys) */
-            if (auto fn = find_fn(target)) { g_fn_cache[addr] = fn; fn(c); return; }
+            if (auto fn = find_fn(target)) { g_fn_cache[addr] = fn; fast_slot(addr) = {addr, fn}; fn(c); return; }
             fprintf(stderr, "\nexport %s::%08x aponta para 0x%08x, que nao e inicio de funcao recompilada\n", im->second.lib, im->second.nid, target); host_fatal(2);
         }
         /* Modo Rede/ad-hoc ainda nao existe: qualquer funcao das bibliotecas sceNet e sceWlan sem implementacao devolve erro (SCE_NET_ERROR_*), para o
@@ -321,6 +330,6 @@ std::shared_ptr<void> host_state_save(void) {
 }
 void host_state_load(const std::shared_ptr<void> &p) {
     const HostSnap &s = *(const HostSnap *)p.get();
-    g_modules = s.modules; g_imports = s.imports; g_bound = s.bound; g_fn_cache.clear();
+    g_modules = s.modules; g_imports = s.imports; g_bound = s.bound; g_fn_cache.clear(); fast_clear();
     g_skip_addr = s.skip_addr; g_skip_from = s.skip_from; g_run_addr = s.run_addr; g_run_idx = s.run_idx; g_hook_owner = s.hook_owner; g_hook_cur = s.hook_cur;
 }

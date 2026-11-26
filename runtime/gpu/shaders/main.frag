@@ -57,6 +57,7 @@ void main() {
             if (!tf(pc.afunc, a8, pc.aref)) discard;
         }
         if (pc.aover == 3u) rgb *= pc.sfix.rgb;
+        if (pc.aover == 4u) rgb *= min(1.0, 2.0 * a);   // source factor 2*alpha (clamped to 1 like the native raster) with alpha/1-alpha on the destination
         if (pc.aover == 1u) a = min(1.0, 2.0 * a);
         else if (pc.aover == 2u) a = 1.0 - min(1.0, 2.0 * (1.0 - a));
     }
