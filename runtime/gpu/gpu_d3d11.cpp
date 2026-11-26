@@ -46,10 +46,10 @@ bool tf(uint f, uint a, uint b) {
     switch (f) { case 0: return false; case 1: return true; case 2: return a == b; case 3: return a != b;
                  case 4: return a < b; case 5: return a <= b; case 6: return a > b; default: return a >= b; }
 }
-struct PO { float4 c : SV_Target0; float d : SV_Depth; };
+struct PO { float4 c : SV_Target0; float4 c1 : SV_Target1; float d : SV_Depth; };
 PO ps_main(VO i) {
     PO o;
-    float3 rgb = i.col.rgb; float a = i.col.a;
+    float3 rgb = i.col.rgb; float a = i.col.a; float dfac = 1.0;
     if ((flags & 16) == 0) {
         if (flags & 1) {
             float2 uv = (i.uvw.xy / i.uvw.z) / texsz;
@@ -72,13 +72,16 @@ PO ps_main(VO i) {
             uint a8 = ((uint)(a * 255.0 + 0.5)) & amask;
             if (!tf(afunc, a8, aref)) discard;
         }
-        if (aover == 3) rgb *= sfix.rgb;   // fator de origem = cor fixa (com outra cor fixa no destino)
-        if (aover == 4) rgb *= min(1.0, 2.0 * a);    // fator de origem = 2*alfa (limitado a 1, como o raster nativo) com alfa/1-alfa no destino: o alfa segue normal para o destino
-        if (aover == 1) a = min(1.0, 2.0 * a);
-        else if (aover == 2) a = 1.0 - min(1.0, 2.0 * (1.0 - a));
+        uint ao = aover & 15, dm = aover >> 4;
+        if (dm == 1) dfac = min(1.0, 2.0 * a); else if (dm == 2) dfac = min(1.0, 2.0 * (1.0 - a));   // fator de destino 2a / 2(1-a) (gpu.h)
+        if (ao == 3) rgb *= sfix.rgb;   // fator de origem = cor fixa (com outra cor fixa no destino)
+        if (ao == 4) rgb *= min(1.0, 2.0 * a);    // fator de origem = 2*alfa (limitado a 1, como o raster nativo): o alfa segue normal para o destino
+        else if (ao == 5) rgb *= min(1.0, 2.0 * (1.0 - a));
+        if (ao == 1) a = min(1.0, 2.0 * a);
+        else if (ao == 2) a = 1.0 - min(1.0, 2.0 * (1.0 - a));
     }
     if (flags & 32) a = aconst / 255.0;   // desenho com stencil sem blend: o alfa gravado e o novo valor do stencil
-    o.c = float4(rgb, a);
+    o.c = float4(rgb, a); o.c1 = float4(0.0, 0.0, 0.0, dfac);
     o.d = floor(clamp(i.z, 0.0, 65535.0)) / 65535.0;
     return o;
 }
@@ -224,6 +227,7 @@ bool d3d_init(HWND wnd) {
     if (FAILED(hr)) hr = D3D11CreateDevice(ad, ad ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, fl + 1, 1, D3D11_SDK_VERSION, &g_dev, &got, &g_ctx);
     rel(ad); rel(f6);
     if (FAILED(hr)) { fprintf(stderr, "[gpu] D3D11CreateDevice falhou (0x%08lx)\n", (unsigned long)hr); g_dev = nullptr; return false; }
+    g_gpu_dual = !getenv("TF_GPU_NODUAL");   /* dual-source blending: todo nivel 10.0+ tem (fatores de destino 2a / 2(1-a), gpu.h) */
     if (!build_pipeline()) { fprintf(stderr, "[gpu] falha ao criar os sombreadores\n"); return false; }
     fprintf(stderr, "[gpu] Direct3D 11 em: %s\n", g_adapter);
     return ensure_swap();
@@ -449,7 +453,7 @@ static D3D11_BLEND map_factor(uint32_t f, bool is_src) {
     case 4: return D3D11_BLEND_DEST_ALPHA;
     case 5: return D3D11_BLEND_INV_DEST_ALPHA;
     case 11: return D3D11_BLEND_ONE;   /* origem = cor fixa, aplicada no sombreador */
-    case 12: return D3D11_BLEND_ONE;   /* origem = 2*alfa, aplicado no sombreador (RGB * 2a) */
+    case 12: case 13: return is_src ? D3D11_BLEND_ONE : D3D11_BLEND_SRC1_ALPHA;   /* 2a / 2(1-a): no sombreador (gpu.h) */
     default: return D3D11_BLEND_BLEND_FACTOR;
     }
 }
@@ -579,7 +583,7 @@ static void d3d_flush_impl(void) {
             cb.flags = (tex ? 1u : 0u) | (s.talpha ? 2u : 0u) | (s.tdbl ? 4u : 0u) | ((s.atest && !s.clear) ? 8u : 0u) | (s.clear ? 16u : 0u) | ((s.aconst && !s.clear && !s.blend) ? 32u : 0u) | ((tex && s.uvclamp) ? 64u : 0u);
             cb.uvr[0] = s.cu0; cb.uvr[1] = s.cv0; cb.uvr[2] = s.cu1; cb.uvr[3] = s.cv1;
             cb.aconst = s.aconst & 255; cb.tfn = s.tfn; cb.afunc = s.afunc; cb.aref = s.aref; cb.amask = s.amask;
-            cb.aover = (s.blend && s.bsf == 6) ? 1 : (s.blend && s.bsf == 7) ? 2 : (s.blend && s.bsf == 11) ? 3 : (s.blend && s.bsf == 12) ? 4 : 0;
+            cb.aover = blend_aover(s);
             cb.sfix[0] = (s.sfix & 255) / 255.f; cb.sfix[1] = ((s.sfix >> 8) & 255) / 255.f; cb.sfix[2] = ((s.sfix >> 16) & 255) / 255.f;
             cb.tsz[0] = (float)s.tw; cb.tsz[1] = (float)s.th; cb.fbsz[0] = (float)f.nw; cb.fbsz[1] = (float)f.nh;
             if (SUCCEEDED(g_ctx->Map(g_cb, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) { memcpy(m.pData, &cb, sizeof cb); g_ctx->Unmap(g_cb, 0); }

@@ -319,7 +319,7 @@ static VkBlendFactor map_factor(uint32_t f, bool is_src) {
     case 4: return VK_BLEND_FACTOR_DST_ALPHA;
     case 5: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
     case 11: return VK_BLEND_FACTOR_ONE;
-    case 12: return VK_BLEND_FACTOR_ONE;   /* source = 2*alpha, applied in the shader (RGB * 2a) */
+    case 12: case 13: return is_src ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC1_ALPHA;   /* 2a / 2(1-a): in the shader (gpu.h) */
     default: return VK_BLEND_FACTOR_CONSTANT_COLOR;
     }
 }
@@ -651,7 +651,7 @@ static void record_pend(void) {
     pc.uvr[0] = s.cu0; pc.uvr[1] = s.cv0; pc.uvr[2] = s.cu1; pc.uvr[3] = s.cv1;
     pc.aconst = s.aconst & 255;
     pc.tfn = s.tfn; pc.afunc = s.afunc; pc.aref = s.aref; pc.amask = s.amask;
-    pc.aover = (s.blend && s.bsf == 6) ? 1 : (s.blend && s.bsf == 7) ? 2 : (s.blend && s.bsf == 11) ? 3 : (s.blend && s.bsf == 12) ? 4 : 0;
+    pc.aover = blend_aover(s);
     pc.sidx = (s.linear ? 4u : 0u) | (s.clampu ? 2u : 0u) | (s.clampv ? 1u : 0u);
     pc.tsz[0] = (float)s.tw; pc.tsz[1] = (float)s.th;
     pc.sfix[0] = (s.sfix & 255) / 255.f; pc.sfix[1] = ((s.sfix >> 8) & 255) / 255.f; pc.sfix[2] = ((s.sfix >> 16) & 255) / 255.f;
@@ -1080,6 +1080,7 @@ static bool build_device(void) {
       if (g_qf < nq && qp[g_qf].queueCount >= 2 && !getenv("TF_VK_UMA_FILA")) qi.queueCount = 2; }
     const char *dext[] = {"VK_KHR_swapchain"};
     VkPhysicalDeviceFeatures en = {}; en.textureCompressionBC = f2.features.textureCompressionBC; g_bc7 = f2.features.textureCompressionBC == VK_TRUE;   /* texturas substitutas em BC7 */
+    en.dualSrcBlend = f2.features.dualSrcBlend; g_gpu_dual = f2.features.dualSrcBlend == VK_TRUE && !getenv("TF_GPU_NODUAL");   /* fatores de destino 2a / 2(1-a) (gpu.h) */
     VkDeviceCreateInfo dc = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO}; dc.pNext = &en13; dc.pEnabledFeatures = &en; dc.queueCreateInfoCount = 1; dc.pQueueCreateInfos = &qi; dc.enabledExtensionCount = 1; dc.ppEnabledExtensionNames = dext;
     CHK(vkCreateDevice(g_pd, &dc, nullptr, &g_dev));
 #define X(n) n = (PFN_##n)(void *)vkGetDeviceProcAddr(g_dev, #n);
@@ -1110,7 +1111,7 @@ static bool build_resources(void) {
     VkDescriptorSetLayout la[2] = {g_lay1, g_laySamp}, lb[2] = {g_lay2, g_laySamp};
     VkPipelineLayoutCreateInfo pl = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO}; pl.setLayoutCount = 2; pl.pSetLayouts = la; pl.pushConstantRangeCount = 2; pl.pPushConstantRanges = pr;
     CHK(vkCreatePipelineLayout(g_dev, &pl, nullptr, &g_plA)); pl.pSetLayouts = lb; CHK(vkCreatePipelineLayout(g_dev, &pl, nullptr, &g_plB));
-    g_sm[SM_MAIN_VERT] = mk_sm(spv_main_vert, sizeof spv_main_vert); g_sm[SM_MAIN_FRAG] = mk_sm(spv_main_frag, sizeof spv_main_frag); g_sm[SM_FULL_VERT] = mk_sm(spv_full_vert, sizeof spv_full_vert);
+    g_sm[SM_MAIN_VERT] = mk_sm(spv_main_vert, sizeof spv_main_vert); g_sm[SM_MAIN_FRAG] = g_gpu_dual ? mk_sm(spv_main_frag_ds, sizeof spv_main_frag_ds) : mk_sm(spv_main_frag, sizeof spv_main_frag); g_sm[SM_FULL_VERT] = mk_sm(spv_full_vert, sizeof spv_full_vert);
     g_sm[SM_RESYNC] = mk_sm(spv_resync_frag, sizeof spv_resync_frag); g_sm[SM_DOWN] = mk_sm(spv_down_frag, sizeof spv_down_frag); g_sm[SM_PRESENT] = mk_sm(spv_present_frag, sizeof spv_present_frag);
     g_sm[SM_OVERLAY] = mk_sm(spv_overlay_frag, sizeof spv_overlay_frag);
     g_pcPath = exe_dir() + L"tagforce_vk_cache.bin";

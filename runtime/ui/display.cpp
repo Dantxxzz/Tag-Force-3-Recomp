@@ -394,7 +394,7 @@ static void tail_end(void) {   /* fim da apresentacao (antes do sono da saida): 
 /* TF_CPUPROF=1 (pesquisa): amostra a thread do jogo a cada ~0,5 ms (ultima funcao do jogo que entrou + rip, se estiver no exe = HLE/runtime);
  * num quadro pesado com a parte "jogo (CPU)" acima de 12 ms imprime as funcoes mais amostradas daquele quadro ([cpuprof]) */
 extern "C" { extern uint32_t g_trace[1024]; extern uint32_t g_trace_i; }
-struct CpuSample { uint32_t fn; uint64_t rip; };
+struct CpuSample { uint32_t fn; uint64_t rip; uint32_t caller; };
 static CpuSample g_cs[1 << 16]; static volatile LONG g_cs_n; static HANDLE g_cs_thr; static LONG g_cs_frame0;
 static DWORD WINAPI cpuprof_main(LPVOID) {
     timeBeginPeriod(1);
@@ -404,10 +404,16 @@ static DWORD WINAPI cpuprof_main(LPVOID) {
         do { YieldProcessor(); QueryPerformanceCounter(&t); } while ((t.QuadPart - t0.QuadPart) * 2000 < f.QuadPart);
         CONTEXT cx = {}; cx.ContextFlags = CONTEXT_CONTROL;
         if (SuspendThread(g_cs_thr) == (DWORD)-1) continue;
-        const uint32_t fn = g_trace[(g_trace_i - 1) & 1023]; uint64_t rip = 0;
-        if (GetThreadContext(g_cs_thr, &cx)) rip = cx.Rip;
+        const uint32_t fn = g_trace[(g_trace_i - 1) & 1023]; uint64_t rip = 0; uint32_t caller = 0;
+        if (GetThreadContext(g_cs_thr, &cx)) {
+            rip = cx.Rip;
+            if (rip - (uint64_t)base >= size) {   /* outside the exe (a system DLL): the first return address into the exe on the stack */
+                const uint64_t *sp = (const uint64_t *)cx.Rsp;
+                for (int k = 0; k < 400; k++) { uint64_t v; if (!ReadProcessMemory(GetCurrentProcess(), sp + k, &v, 8, nullptr)) break; if (v - (uint64_t)base < size) { caller = (uint32_t)(v - (uint64_t)base); break; } }
+            }
+        }
         ResumeThread(g_cs_thr);
-        const LONG i = g_cs_n; g_cs[i & 0xffff] = {fn, rip}; g_cs_n = i + 1;
+        const LONG i = g_cs_n; g_cs[i & 0xffff] = {fn, rip, caller}; g_cs_n = i + 1;
     }
 }
 static bool cpuprof_on(void) {
@@ -416,6 +422,7 @@ static bool cpuprof_on(void) {
         HANDLE h = CreateThread(nullptr, 0, cpuprof_main, nullptr, 0, nullptr); SetThreadPriority(h, THREAD_PRIORITY_TIME_CRITICAL); }
     return on;
 }
+static std::map<std::string, int> g_cs_dll;   /* samples outside the exe and the JIT'd game code, by DLL (summary at exit) */
 static void cpuprof_report(uint64_t frame, double cpu_ms) {
     const LONG n1 = g_cs_n, n0 = std::max(g_cs_frame0, n1 - 0xffff);
     /* rip -> guest function: the JIT'd host address of every function of the loaded modules, sorted (code between two entries belongs to the first) */
@@ -428,7 +435,10 @@ static void cpuprof_report(uint64_t frame, double cpu_ms) {
         const CpuSample &c = g_cs[i & 0xffff]; tot++;
         if (c.rip - (uint64_t)ebase < (64ull << 20)) { inexe++; byrip[(uint32_t)(c.rip - (uint64_t)ebase) & ~0xfffu]++; continue; }
         auto it = std::upper_bound(hostmap.begin(), hostmap.end(), std::make_pair(c.rip, 0xffffffffu));
-        if (it != hostmap.begin() && c.rip - (it - 1)->first < (1u << 20)) byfn[(it - 1)->second]++; else byfn[0]++;
+        if (it != hostmap.begin() && c.rip - (it - 1)->first < (1u << 20)) byfn[(it - 1)->second]++;
+        else { byfn[0]++; HMODULE hm = nullptr; char mn[MAX_PATH] = "?";
+               if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)c.rip, &hm)) GetModuleFileNameA(hm, mn, sizeof mn);
+               const char *bn = strrchr(mn, 92); char k[MAX_PATH + 16]; snprintf(k, sizeof k, "%s<-%x", bn ? bn + 1 : mn, c.caller); g_cs_dll[k]++; }
     }
     if (!tot) return;
     std::vector<std::pair<int, uint32_t>> v; for (auto &kv : byfn) v.push_back({kv.second, kv.first}); std::sort(v.rbegin(), v.rend());
@@ -535,7 +545,7 @@ void diag_flush(void);
 void texrepl_save_recent(void);
 /* toda saida passa por aqui (janela fechada, Esc, EXIT_FRAME, o jogo pedindo sceKernelExitGame): ExitProcess nao roda os atexit da CRT */
 void audio_out_shutdown(void);
-static void quit_process(void) { perf_report(true); profiler_dump(); seq_esperar_gravacao(); texrepl_save_recent(); audio_out_shutdown(); diag_flush(); ExitProcess(0); }
+static void quit_process(void) { if (!g_cs_dll.empty()) { fprintf(stderr, "[cpuprof] fora do exe e do jogo:"); for (auto &kv : g_cs_dll) fprintf(stderr, " %s=%d", kv.first.c_str(), kv.second); fputc(10, stderr); } perf_report(true); profiler_dump(); seq_esperar_gravacao(); texrepl_save_recent(); audio_out_shutdown(); diag_flush(); ExitProcess(0); }
 void display_quit(void) { quit_process(); }
 /* fonte 5x7 minima (digitos, '.', ' ', f p s m) para o overlay */
 static const uint8_t *glyph(char ch) {
@@ -755,10 +765,7 @@ void display_present(void) {
         static int64_t next; LARGE_INTEGER nq, nf; QueryPerformanceCounter(&nq); QueryPerformanceFrequency(&nf);
         const int64_t step = nf.QuadPart / (60 * speed);
         if (next == 0 || nq.QuadPart - next > nf.QuadPart / 10) next = nq.QuadPart;   /* far behind (a slow scene): do not try to catch up */
-        while (nq.QuadPart < next) {
-            if ((next - nq.QuadPart) * 1000 / nf.QuadPart >= 2) Sleep(1);
-            QueryPerformanceCounter(&nq);
-        }
+        if (nq.QuadPart < next) pace_wait_until(next);   /* counted as sleep (pacing.cpp): it is not the game's work in the frame statistics */
         next += step;
     }
     /* quadro real pendente do modo 'apresentar antes' (ver abaixo): sai 1/60 s depois do intermediario; no 120 FPS o terceiro intermediario sai

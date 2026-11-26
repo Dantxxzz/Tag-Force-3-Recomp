@@ -1339,16 +1339,20 @@ static bool gpu_shadow_pass_impl(const PrimJob &j, GFbRec *f) {
     }
     if (why == 3 && g_gpu_dbg) { static int pm; if (pm++ < 8) fprintf(stderr, "[pmask] %08x blend=%d tex=%d st=%d z=%d/%d prim=%d n=%d" "%c", R.pmask, R.blend, R.tex, R.st, R.ztest, R.zwrite, j.type, (int)j.count, 10); }
     if (why == 2 && g_gpu_dbg) { static int pn; if (pn++ < 12) fprintf(stderr, "[stencil] sem suporte: func=%u ref=%u mask=%u op=%u/%u/%u psm=%d stOk=%d gpu=%d blend=%d tex=%d z=%d/%d prim=%d\n", R.sfunc, R.sref, R.smask, R.sfail, R.szfail, R.szpass, R.psm, (int)f->stOk, (int)gpu_has_stencil(), R.blend, R.tex, R.ztest, R.zwrite, j.type); }
-    uint32_t fix = 0, sfixc = 0; bool twofix = false, src2a = false;
+    uint32_t fix = 0, sfixc = 0; bool twofix = false; uint32_t sdbl_mode = 0, ddbl_mode = 0;   /* doubled factors done in the shader (gpu.h): 12 = 2a, 13 = 2(1-a) */
     if (!why && R.blend && !R.clear) {
         bool sfix = R.bsf >= 10, dfix = R.bdf >= 10, sdbl = R.bsf == 6 || R.bsf == 7, ddbl = R.bdf == 6 || R.bdf == 7;
         if (R.beq == 5) why = 4;
         else if (R.bsf == 8 || R.bsf == 9 || R.bdf == 8 || R.bdf == 9) why = 5;
-        /* 2*srcA on the source with srcA / 1-srcA on the destination (damage hit and field-spell effects in the duel): the shader
-         * multiplies RGB by min(1, 2a) (the native raster's factor) and the source factor becomes ONE, so the destination still sees the plain
-         * alpha. Before, these draws fell back to the CPU raster for the whole frame (~22 ms). */
-        else if (R.bsf == 6 && (R.bdf == 2 || R.bdf == 3)) src2a = true;
-        else if (ddbl || (sdbl && (R.bdf == 2 || R.bdf == 3))) why = 6;
+        /* Doubled factors (2a, 2(1-a), clamped to 1 like the native raster) in the duel's damage hit and field-spell activation (Neo Space):
+         * on the source side the shader multiplies RGB by the factor (GPU factor ONE), so a destination factor that reads the source alpha
+         * still sees the plain alpha; on the destination side the shader hands the factor over in a second output (dual-source blending).
+         * Before, these draws sent the whole frame to the CPU raster (~22 ms, image at 1x). A source factor of 2a with a destination factor
+         * that reads the source colour (0/1) keeps the old alpha override; no dual-source blending = native raster as before. */
+        else {
+            if (sdbl && (R.bdf == 2 || R.bdf == 3 || ddbl)) sdbl_mode = R.bsf == 6 ? 12 : 13;
+            if (ddbl) { if (g_gpu_dual) ddbl_mode = R.bdf == 6 ? 12 : 13; else why = 6; }
+        }
         fix = sfix ? CMD(0xe0) : CMD(0xe1);
         if (sfix && dfix && CMD(0xe0) != CMD(0xe1)) { fix = CMD(0xe1); sfixc = CMD(0xe0); twofix = true; }
     }
@@ -1364,7 +1368,7 @@ static bool gpu_shadow_pass_impl(const PrimJob &j, GFbRec *f) {
     if (why) { f->stale = true; interp_taint(f->id); g_gpu_stat[why]++; return false; }
     GpuState gs; memset(&gs, 0, sizeof gs);
     gs.fb = f->id; gs.ztest = R.ztest; gs.zwrite = R.zwrite; gs.zfunc = R.zfunc; gs.clear = R.clear ? (R.clear & 0x700) : 0;
-    gs.blend = R.blend; gs.bsf = src2a ? 12 : twofix ? 11 : R.bsf >= 10 ? 10 : R.bsf; gs.sfix = sfixc; gs.bdf = R.bdf >= 10 ? 10 : R.bdf; gs.beq = R.beq; gs.fix = fix;
+    gs.blend = R.blend; gs.bsf = sdbl_mode ? sdbl_mode : twofix ? 11 : R.bsf >= 10 ? 10 : R.bsf; gs.sfix = sfixc; gs.bdf = ddbl_mode ? ddbl_mode : R.bdf >= 10 ? 10 : R.bdf; gs.beq = R.beq; gs.fix = fix;
     gs.atest = R.atest; gs.afunc = R.afunc; gs.aref = R.aref; gs.amask = R.amask;
     if (tex) { gs.tex = tex; gs.tw = (tex & GPU_FBTEX) ? fbt_w : R.tw; gs.th = (tex & GPU_FBTEX) ? fbt_h : R.th; gs.tfn = R.tfn; gs.talpha = R.talpha; gs.tdbl = R.tdbl; gs.tenv = R.tenv; gs.linear = R.linear; gs.clampu = R.clampu; gs.clampv = R.clampv; { static const char *nl = getenv("TF_DBG_NOLINEAR"); if (nl) gs.linear = 0; } }
     Scissor sc = scissor(); gs.sx1 = sc.x1; gs.sy1 = sc.y1; gs.sx2 = sc.x2; gs.sy2 = sc.y2;

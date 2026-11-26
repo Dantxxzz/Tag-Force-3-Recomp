@@ -8,9 +8,10 @@ if os.path.exists(out) and os.path.getmtime(out) >= max(os.path.getmtime(f) for 
     sys.exit(0)
 with open(out, 'w') as o:
     o.write('// gerado por tools/build/spv2h.py a partir de runtime/gpu/shaders/*\n#pragma once\n#include <stdint.h>\n')
-    for f in src:
-        name = os.path.basename(f).replace('.', '_')
-        r = subprocess.run([glslc, '-O', '-o', '-', f], capture_output=True)
+    jobs = [(f, os.path.basename(f).replace('.', '_'), []) for f in src]
+    jobs += [(f, 'main_frag_ds', ['-DDUAL_SRC']) for f in src if os.path.basename(f) == 'main.frag']   # dual-source blending build (gpu.h)
+    for f, name, defs in jobs:
+        r = subprocess.run([glslc, '-O'] + defs + ['-o', '-', f], capture_output=True)
         if r.returncode: sys.stderr.write(r.stderr.decode()); sys.exit(1)
         w = struct.unpack('<%dI' % (len(r.stdout) // 4), r.stdout)
         o.write('static const uint32_t spv_%s[] = {%s};\n' % (name, ','.join('0x%x' % x for x in w)))

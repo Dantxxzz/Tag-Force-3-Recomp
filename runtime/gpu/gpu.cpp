@@ -51,6 +51,7 @@ void gpu_flush(void) { GL; if (g_b) g_b->flush(); }
 void gpu_kick(void) { GL; if (g_b && g_b->kick) g_b->kick(); }
 void gpu_hold(void) { GL; if (g_b && g_b->hold) g_b->hold(); else gpu_kick(); }
 void gpu_mid_scope(bool on) { GL; if (g_b && g_b->mid_scope) g_b->mid_scope(on); }
+bool g_gpu_dual;   /* the backend has dual-source blending (destination factors 2a / 2(1-a), see gpu.h) */
 double g_gpu_wait_ms;   /* soma das esperas de gpu_wait_kicked (o display.cpp mostra nos quadros pesados) */
 double gpu_wait_kicked_for(double max_ms) { GL;
     if (!g_b) return 0;

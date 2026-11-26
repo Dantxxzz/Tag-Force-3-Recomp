@@ -61,6 +61,19 @@ bool gpu_init(HWND wnd);                             /* cria dispositivo e swapc
 bool gpu_ready(void);
 bool gpu_set_exclusive(bool on);                     /* tela cheia exclusiva do backend atual; false = nao suportada ou recusada (fica em tela cheia sem bordas) */
 void gpu_release_swapchain(void);                    /* ao voltar para o renderizador por software */
+/* Doubled blend factors of the PSP (2*a and 2*(1-a), clamped to 1 like the native raster), done in the fragment shader:
+ *   source side: bsf 12 = 2a, 13 = 2(1-a): RGB is multiplied by the factor and the GPU source factor is ONE;
+ *   destination side: bdf 12 = 2a, 13 = 2(1-a): the shader writes the factor in the alpha of a second output and the GPU destination factor
+ *   is SRC1_ALPHA (dual-source blending; g_gpu_dual says the backend has it).
+ * aover for the shader: low 4 bits the source-side mode (1/2: the old alpha override for bsf 6/7, 3 fixed colour, 4/5 the factors above),
+ * bits 4..7 the destination-side mode (1 = 2a, 2 = 2(1-a)). */
+extern bool g_gpu_dual;
+inline uint32_t blend_aover(const GpuState &s) {
+    if (!s.blend) return 0;
+    const uint32_t src = s.bsf == 6 ? 1 : s.bsf == 7 ? 2 : s.bsf == 11 ? 3 : s.bsf == 12 ? 4 : s.bsf == 13 ? 5 : 0;
+    const uint32_t dst = s.bdf == 12 ? 1 : s.bdf == 13 ? 2 : 0;
+    return src | dst << 4;
+}
 bool gpu_has_stencil(void);                          /* os quadros sombra tem buffer de stencil (GpuState::st funciona) */
 
 enum { GPU_FBTEX = 0x40000000 };                    /* GpuState::tex = GPU_FBTEX | id do quadro sombra: usa a imagem da GPU desse quadro como textura (render-to-texture) */

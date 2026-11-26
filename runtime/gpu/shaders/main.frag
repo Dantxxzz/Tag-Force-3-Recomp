@@ -3,7 +3,10 @@
 layout(location = 0) in vec3 vUvw;
 layout(location = 1) in vec4 vCol;
 layout(location = 2) in float vZ;
-layout(location = 0) out vec4 outC;
+layout(location = 0, index = 0) out vec4 outC;
+#ifdef DUAL_SRC
+layout(location = 0, index = 1) out vec4 outC1;   // destination blend factor 2a / 2(1-a) in .a (gpu.h); only in the build used with dualSrcBlend
+#endif
 layout(set = 0, binding = 0) uniform texture2D tex;
 layout(set = 1, binding = 0) uniform sampler smp[8];
 layout(push_constant) uniform PC {
@@ -33,7 +36,7 @@ bool tf(uint f, uint a, uint b) {
     }
 }
 void main() {
-    vec3 rgb = vCol.rgb; float a = vCol.a;
+    vec3 rgb = vCol.rgb; float a = vCol.a; float dfac = 1.0;
     if ((pc.flags & 16u) == 0u) {
         if ((pc.flags & 1u) != 0u) {
             vec2 uv = (vUvw.xy / vUvw.z) / pc.texsz;
@@ -56,12 +59,18 @@ void main() {
             uint a8 = uint(a * 255.0 + 0.5) & pc.amask;
             if (!tf(pc.afunc, a8, pc.aref)) discard;
         }
-        if (pc.aover == 3u) rgb *= pc.sfix.rgb;
-        if (pc.aover == 4u) rgb *= min(1.0, 2.0 * a);   // source factor 2*alpha (clamped to 1 like the native raster) with alpha/1-alpha on the destination
-        if (pc.aover == 1u) a = min(1.0, 2.0 * a);
-        else if (pc.aover == 2u) a = 1.0 - min(1.0, 2.0 * (1.0 - a));
+        uint ao = pc.aover & 15u, dm = pc.aover >> 4;
+        if (dm == 1u) dfac = min(1.0, 2.0 * a); else if (dm == 2u) dfac = min(1.0, 2.0 * (1.0 - a));   // destination factor 2a / 2(1-a) (gpu.h)
+        if (ao == 3u) rgb *= pc.sfix.rgb;
+        if (ao == 4u) rgb *= min(1.0, 2.0 * a);   // source factor 2*alpha (clamped to 1 like the native raster): the alpha stays for the destination
+        else if (ao == 5u) rgb *= min(1.0, 2.0 * (1.0 - a));
+        if (ao == 1u) a = min(1.0, 2.0 * a);
+        else if (ao == 2u) a = 1.0 - min(1.0, 2.0 * (1.0 - a));
     }
     if ((pc.flags & 32u) != 0u) a = float(pc.aconst) / 255.0;   // desenho com stencil sem blend: o alfa gravado e o novo valor do stencil
     outC = vec4(rgb, a);
+#ifdef DUAL_SRC
+    outC1 = vec4(0.0, 0.0, 0.0, dfac);
+#endif
     gl_FragDepth = floor(clamp(vZ, 0.0, 65535.0)) / 65535.0;
 }
