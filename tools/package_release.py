@@ -213,11 +213,14 @@ def main():
     open(os.path.join(pkg, 'START HERE.txt'), 'w').write(
         'Tag Force Recomp - %s\r\n\r\n'
         '1. Run TagForceRecomp.exe.\r\n'
-        '2. Click "Select ISO..." and pick YOUR OWN copy of Yu-Gi-Oh! GX Tag Force (European release, ULES-00600).\r\n'
+        '2. Click "Select ISO..." and pick YOUR OWN copy of Yu-Gi-Oh! GX Tag Force (European release, ULES-00600)\r\n'
+        '   or of Yu-Gi-Oh! GX Tag Force 3 (European release, ULES-01183).\r\n'
         '3. Click "Install and play". The first run copies the game files and prepares the game (a few minutes, only once).\r\n'
         '   Next time just click "Play"; the ISO is not needed any more.\r\n\r\n'
         'Nothing from the game is included in this download; everything is made on your computer from your own copy.\r\n'
         'Mods are a separate download (TagForceRecomp-Mods zip of the same release): copy its mods folder next to the exe.\r\n'
+        'Tag Force 3: Vulkan is the default renderer; with Cheats on (launcher), L + R + Left/Right is fast-forward and F1/F12 save/load a state.\r\n'
+        'The behavior mods of the Mods zip are made for Tag Force 1 and stay off in Tag Force 3.\r\n'
         'This is an early preview: see docs/PREVIEW.md. Do not move TagForceRecomp.exe out of this folder.\r\n' % version)
 
     # 7. checks: nothing that looks like game data
