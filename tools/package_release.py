@@ -138,7 +138,8 @@ def main():
         srcs = [f.replace(os.sep, '/') for f in sorted(glob.glob('runtime/*/*.cpp')) + ['decomp/decomp.cpp'] + sorted(glob.glob('decomp/*/*.cpp'))]   # same set as tools/build.sh
         import re
         appver = re.search(r'^## \[([0-9][0-9.]*)\]', open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8').read(), re.M).group(1)   # launcher update check compares against this
-        rlach = os.path.join(out, 'rl_ach.a').replace('\', '/'); run([os.path.join(MSYS_USR, 'bash.exe'), '-lc', 'sh tools/build/rl_ach_lib.sh "%s"' % rlach], env=dict(env, MSYSTEM='UCRT64', CHERE_INVOKING='1'))   # Recomp Achievements SDK
+        rlach = os.path.relpath(os.path.join(out, 'rl_ach.a'), ROOT).replace(os.sep, '/')   # Recomp Achievements SDK; relative path: MSYS tools mangle non-ASCII absolute ones
+        run([os.path.join(MSYS_USR, 'sh.exe'), 'tools/build/rl_ach_lib.sh', rlach], env=env)
         run(['g++', '-std=c++17', '-O2', '-DPSP_TRACE', '-DTF_GAME_ID="ULES-00600"', '-DTF_APP_VERSION="%s"' % appver, '-Wall', '-Wno-misleading-indentation', '-Iruntime', '-Iruntime/core', '-Iruntime/hle', '-Iruntime/gpu', '-Iruntime/ui', '-Iruntime/audio', '-Iruntime/mods', '-o', exe] + srcs + [res, rlach,
              '-static', '-mwindows', '-lwinhttp', '-ldwmapi', '-lgdi32', '-luser32', '-lcomdlg32', '-lshell32', '-lwinmm', '-ldinput8', '-ldxguid', '-lsynchronization', '-ld3d11', '-ldxgi', '-ld3dcompiler',
              '-lole32', '-loleaut32', '-luuid', '-lwindowscodecs', '-lgdiplus'], env=env)
