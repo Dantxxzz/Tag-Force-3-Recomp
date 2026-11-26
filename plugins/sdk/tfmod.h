@@ -1,4 +1,4 @@
-/* Tag Force Recomp - behavior mod (plugin) API.
+/* Tag Force 3 Recomp - behavior mod (plugin) API.
  *
  * A behavior mod is a folder in mods/ (like texture and file mods) containing:
  *     mods/MyMod/mod.txt       name=, author=, version=, description=

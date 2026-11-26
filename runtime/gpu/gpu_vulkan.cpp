@@ -1039,7 +1039,7 @@ static bool load_lib(void) {
     return vkCreateInstance != nullptr;
 }
 static bool build_device(void) {
-    VkApplicationInfo ai = {VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName = "Tag Force Recomp"; ai.apiVersion = VK_API_VERSION_1_3;
+    VkApplicationInfo ai = {VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName = "Tag Force 3 Recomp"; ai.apiVersion = VK_API_VERSION_1_3;
     const char *iext[] = {"VK_KHR_surface", "VK_KHR_win32_surface"};
     VkInstanceCreateInfo ic = {VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ic.pApplicationInfo = &ai; ic.enabledExtensionCount = 2; ic.ppEnabledExtensionNames = iext;
     CHK(vkCreateInstance(&ic, nullptr, &g_inst));

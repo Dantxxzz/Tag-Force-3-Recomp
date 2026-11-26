@@ -190,10 +190,10 @@ static std::string json_str(const std::string &j, const char *key) {
 }
 /* Asks GitHub for the latest release once at startup (background thread, short timeouts, silent on any failure). */
 static void update_check_thread(HWND wnd) {
-    HINTERNET s = WinHttpOpen(L"TagForceRecomp-UpdateCheck/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), c = nullptr, r = nullptr;
+    HINTERNET s = WinHttpOpen(L"TagForce3Recomp-UpdateCheck/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), c = nullptr, r = nullptr;
     std::string body;
     if (s) { WinHttpSetTimeouts(s, 4000, 4000, 4000, 6000); c = WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0); }
-    if (c) r = WinHttpOpenRequest(c, L"GET", L"/repos/Artknighty/tagforcerecomp-preview/releases/latest", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (c) r = WinHttpOpenRequest(c, L"GET", L"/repos/Dantxxzz/Tag-Force-3-Recomp/releases/latest", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
     if (r && WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", (DWORD)-1, nullptr, 0, 0, 0) && WinHttpReceiveResponse(r, nullptr)) {
         DWORD code = 0, n = sizeof code; WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &code, &n, nullptr);
         char buf[4096]; while (code == 200 && body.size() < (1u << 20) && WinHttpReadData(r, buf, sizeof buf, &n) && n) body.append(buf, n);
@@ -254,7 +254,7 @@ static void launch_game() {
     wchar_t exe[MAX_PATH]; GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring cmd = L"\"" + std::wstring(exe) + L"\" " + L"--dados \"" + g_data + L"\"";
     STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi;
-    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, exe_dir().c_str(), &si, &pi)) { tf_msgbox(g_wnd, L"Could not start the game.", L"Tag Force Recomp", MB_ICONERROR); return; }
+    if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, exe_dir().c_str(), &si, &pi)) { tf_msgbox(g_wnd, L"Could not start the game.", L"Tag Force 3 Recomp", MB_ICONERROR); return; }
     CloseHandle(pi.hThread); g_proc = pi.hProcess;
 }
 /* Stop: pede o fechamento pela janela do jogo (WM_CLOSE -> o jogo grava o resumo [perf], a lista de texturas recentes e o fim do log); so mata se nao fechar em 4 s */
@@ -315,7 +315,7 @@ static void start_install(bool install = true) {
     const std::wstring packdir = exe_dir() + L"mods\\EnhancedTextures\\textures";
     bool tex = dir_exists(packdir);
     if (tex && file_exists(pack_marker(L"EnhancedTextures"))) {
-        tex = install && tf_msgbox(g_wnd, L"The Enhanced Textures package was found. Prepare it now and switch to Enhanced textures?\n\nThis takes a few extra minutes and uses about 5 GB of disk space for the texture cache, but the game then starts smooth, without stutter. You can change Textures later on the Graphics page.", L"Tag Force Recomp", MB_YESNO | MB_ICONQUESTION) == IDYES;
+        tex = install && tf_msgbox(g_wnd, L"The Enhanced Textures package was found. Prepare it now and switch to Enhanced textures?\n\nThis takes a few extra minutes and uses about 5 GB of disk space for the texture cache, but the game then starts smooth, without stutter. You can change Textures later on the Graphics page.", L"Tag Force 3 Recomp", MB_YESNO | MB_ICONQUESTION) == IDYES;
         if (tex) { pack_set(true); opt_load(); for (int i = 0; i < N_OPT; i++) { SetWindowTextW(g_sel[i], kOpts[i].names[g_cur[i]]); InvalidateRect(g_sel[i], nullptr, FALSE); } }
     }
     const int card_style = (int)GetPrivateProfileIntW(L"graficos", L"estilo_cartas", 0, ini_path().c_str());
@@ -745,7 +745,7 @@ static bool show_update_notes(HWND owner) {   /* true = the user chose "Update n
     HINSTANCE hi = GetModuleHandleW(nullptr); static bool reg = false;
     if (!reg) { WNDCLASSW wc = {}; wc.lpfnWndProc = notes_proc; wc.hInstance = hi; wc.lpszClassName = L"TagForceUpdateNotes"; wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); RegisterClassW(&wc); reg = true; }
     const int W = S(640), H = S(520); RECT or_; GetWindowRect(owner, &or_);
-    HWND d = CreateWindowExW(WS_EX_DLGMODALFRAME, L"TagForceUpdateNotes", L"Tag Force Recomp - update", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
+    HWND d = CreateWindowExW(WS_EX_DLGMODALFRAME, L"TagForceUpdateNotes", L"Tag Force 3 Recomp - update", WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN,
         (or_.left + or_.right - W) / 2, (or_.top + or_.bottom - H) / 2, W, H, owner, nullptr, hi, nullptr);
     RECT cr; GetClientRect(d, &cr); dark::title_bar(d);
     HWND ed = CreateWindowW(L"EDIT", g_upd_notes.empty() ? L"No release notes were published for this version." : g_upd_notes.c_str(), WS_CHILD | WS_VISIBLE | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
@@ -782,7 +782,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             else if (iso_ok()) { show_page(PG_GAME); start_install(); }
             return 0;
         case ID_STOP:
-            if (game_running() && tf_msgbox(h, L"Close the game? Anything not saved inside the game will be lost.", L"Tag Force Recomp", MB_YESNO | MB_ICONQUESTION) == IDYES) { stop_game(); refresh(); }
+            if (game_running() && tf_msgbox(h, L"Close the game? Anything not saved inside the game will be lost.", L"Tag Force 3 Recomp", MB_YESNO | MB_ICONQUESTION) == IDYES) { stop_game(); refresh(); }
             return 0;
         case ID_UPDATE: if (!g_upd_url.empty() && show_update_notes(h)) ShellExecuteW(nullptr, L"open", g_upd_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL); return 0;
         case ID_LOGS: open_folder(exe_dir() + L"logs"); return 0;
@@ -802,7 +802,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
             }
             return 0;
         case ID_QUIT:
-            if (g_installing && tf_msgbox(h, L"Installation is in progress. Cancel and quit?", L"Tag Force Recomp", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
+            if (g_installing && tf_msgbox(h, L"Installation is in progress. Cancel and quit?", L"Tag Force 3 Recomp", MB_YESNO | MB_ICONQUESTION) != IDYES) return 0;
             if (g_installing) ExitProcess(0);   /* a instalacao incompleta nao tem _disco.tsv: o jogo nao a usa */
             DestroyWindow(h); return 0;
         }
@@ -889,7 +889,7 @@ std::string launcher_pick_iso(std::wstring *data) {
     RECT r = {0, 0, S(W96), S(H96)};
     { typedef BOOL (WINAPI *AdjDpi)(LPRECT, DWORD, BOOL, DWORD, UINT); AdjDpi adj = (AdjDpi)(void *)GetProcAddress(u32, "AdjustWindowRectExForDpi"); if (adj) adj(&r, st, FALSE, 0, g_dpi); else AdjustWindowRect(&r, st, FALSE); }
     int ww = r.right - r.left, wh = r.bottom - r.top;
-    g_wnd = CreateWindowW(L"TagForceLauncher", L"Tag Force Recomp", st, (GetSystemMetrics(SM_CXSCREEN) - ww) / 2, (GetSystemMetrics(SM_CYSCREEN) - wh) / 2, ww, wh, nullptr, nullptr, hi, nullptr);
+    g_wnd = CreateWindowW(L"TagForceLauncher", L"Tag Force 3 Recomp", st, (GetSystemMetrics(SM_CXSCREEN) - ww) / 2, (GetSystemMetrics(SM_CYSCREEN) - wh) / 2, ww, wh, nullptr, nullptr, hi, nullptr);
     menu_dark_window(g_wnd);
     set_app_icon(g_wnd);
     g_fHero = make_font(30, FW_SEMIBOLD); g_fHead = make_font(22, FW_SEMIBOLD); g_fTitle = make_font(22, FW_SEMIBOLD); g_fSub = make_font(12, FW_NORMAL); g_fText = make_font(14, FW_NORMAL);

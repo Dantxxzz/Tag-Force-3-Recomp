@@ -1,22 +1,32 @@
-# Tag Force Recomp
+# Tag Force 3 Recomp
 
-<p align="center"><img src="assets/branding/banner.png" alt="RECOMP banner: Yu-Gi-Oh! GX Tag Force, native PC port" width="800"></p>
+<p align="center"><img src="assets/branding/banner_tf3.png" alt="Yu-Gi-Oh! GX Tag Force 3" width="720"></p>
 
-Static recompilation of **Yu-Gi-Oh! GX Tag Force** (PSP, European release ULES00600 v1.01) to **native Windows**. The game's MIPS
-(Allegrex) code is translated to C and runs on a custom runtime: HLE PSP kernel, GE (graphics chip) in software and on the GPU,
-audio, video, I/O and windowing. The goal is a real **PC version** and a foundation for **mods**, including mods that change how
-the game's AI plays and which decks the duelists use.
+Static recompilation of **Yu-Gi-Oh! GX Tag Force 3** (PSP, European release **ULES-01183**) to **native Windows**. The game's MIPS
+(Allegrex) code is translated to C on your machine and runs on a custom runtime: HLE PSP kernel, GE (graphics chip) on the GPU
+(Direct3D 11 or Vulkan) or in software, audio, video, I/O and windowing.
 
-> **Legal notice.** This project is not affiliated with Konami and **contains no game data**: no code, textures, audio or video
-> from the game. You need **your own legitimate copy** of the game (the ISO). It is read **once** to install the files into a
-> local folder; everything derived from it (installed data, generated C code, executable, saves, logs) stays on your machine,
-> outside Git. Yu-Gi-Oh! is a trademark of Konami and its licensors. See also [`THIRD_PARTY.md`](THIRD_PARTY.md).
+> **Based on [Tag Force Recomp](https://github.com/Artknighty/tagforcerecomp-preview) by Artknighty and the Tag Force Recomp contributors.**
+> This repository is a fork of that project (MIT license, kept in [`LICENSE`](LICENSE)); all the runtime, translator, tooling and
+> Tag Force 1 support are their work. This fork adds and tests support for **Tag Force 3**. Please report TF3 problems here, not upstream.
 
-> **Preview release.** This is an early public preview, not a finished product. It plays the game from start to finish in our
-> testing, but it has had limited testing (mostly one machine, one game version and one save), some features are marked
-> *experimental*, and **APIs, file formats, settings and folder names may still change without notice**. A ready-to-run zip is on
-> the Releases page (see [Download and play](#download-and-play)); developers can also [build from source](#build-from-source-developers).
-> Expect rough edges and please [report them](CONTRIBUTING.md#reporting-a-bug). See [`docs/PREVIEW.md`](docs/PREVIEW.md) for what is and is not covered.
+> **Legal notice.** This project is not affiliated with Konami and **contains no game data**: no game code, audio or video. You need
+> **your own legitimate copy** of the game (the ISO). It is read **once** to install the files into a local folder; everything derived
+> from it (installed data, generated C code, saves, logs) stays on your machine, outside Git. Yu-Gi-Oh! is a trademark of Konami and
+> its licensors; the program icon and banner use the game's own cover art for identification only. See also [`THIRD_PARTY.md`](THIRD_PARTY.md).
+
+## Tag Force 3 status
+
+Tested from start to finish of a story run with one partner: title, New Game / Continue, story mode (field, dialogue, events, hearts),
+story and free duels (including Field Spells and damage effects on the GPU), Free Mini Games (Survival Dodge Ball, Visitor from the Abyss),
+quiz, deck edit, shop and saves. Not tested yet: every partner's route, the reversi / throw / blackjack minigames. Network/ad-hoc modes are
+not supported. The behavior mods and the Enhanced Textures pack below were made for **Tag Force 1** and stay switched off in TF3.
+
+**Quick play:** download `TagForce3Recomp-<version>-win64.zip` from [Releases](../../releases), extract it, run `TagForce3Recomp.exe`,
+click **Select ISO...**, pick your Tag Force 3 ISO (ULES-01183) and click **Install and play**. The first start translates the game
+(about 2 minutes, only once). F1 saves a state, F12 loads it; L+R+Left/Right toggles fast-forward (Cheats on in the launcher).
+
+The rest of this README is the original project's documentation (written for Tag Force 1, ULES-00600); the same runtime also still runs TF1.
 
 ## What works
 
@@ -153,6 +163,8 @@ The most important rule: **no game data in the repository**.
 
 ## Credits
 
+- Original project, runtime and translator: **Artknighty** and the **Tag Force Recomp contributors** ([tagforcerecomp-preview](https://github.com/Artknighty/tagforcerecomp-preview)).
+- Tag Force 3 support in this fork: **Dantxxzz**.
 - HD texture pack used by many players: **MikeyMK** and **Filipe Ramos** (PT-BR). The Enhanced Textures pack in the releases builds on their work, with the character sprites by **Artknightt**, 2x versions made with Real-ESRGAN, and menus redrawn by the contributors. Thank you!
 - [PPSSPP](https://www.ppsspp.org/): reference for hardware behavior and the texture pack format (read-only reference, no code copied).
 - [FFmpeg](https://ffmpeg.org/): video and ATRAC audio.

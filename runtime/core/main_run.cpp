@@ -43,7 +43,7 @@ static bool acquire_save_lock() {
     if (!m) return true;   /* sem mutex nao bloqueia o jogo */
     DWORD r = WaitForSingleObject(m, 10000);   /* WAIT_ABANDONED = o processo anterior caiu: assumimos */
     if (r == WAIT_OBJECT_0 || r == WAIT_ABANDONED) return true;   /* o handle fica aberto ate o fim do processo */
-    tf_msgbox(nullptr, L"The game is already running with this save folder. Close it first (two copies would overwrite each other's saves).", L"Tag Force Recomp", MB_ICONWARNING);
+    tf_msgbox(nullptr, L"The game is already running with this save folder. Close it first (two copies would overwrite each other's saves).", L"Tag Force 3 Recomp", MB_ICONWARNING);
     return false;
 }
 
@@ -83,11 +83,11 @@ int main() {
         if (iso.empty()) {
             std::wstring chosen; iso = launcher_pick_iso(&chosen);
             if (iso.empty() && chosen.empty()) { diag_flush(); return 0; }   /* usuario saiu */
-            if (!chosen.empty()) { if (iso_open_folder(chosen.c_str())) { data = chosen; fprintf(stderr, "[run] jogo instalado em %ls (sem ISO)\n", chosen.c_str()); goto started; } tf_msgbox(nullptr, L"The jogo/ folder is incomplete: install again from the ISO.", L"Tag Force Recomp", MB_ICONERROR); continue; }
+            if (!chosen.empty()) { if (iso_open_folder(chosen.c_str())) { data = chosen; fprintf(stderr, "[run] jogo instalado em %ls (sem ISO)\n", chosen.c_str()); goto started; } tf_msgbox(nullptr, L"The jogo/ folder is incomplete: install again from the ISO.", L"Tag Force 3 Recomp", MB_ICONERROR); continue; }
         }
         if (iso_open(iso.c_str())) break;
         fprintf(stderr, "nao consegui abrir a ISO: %s\n", iso.c_str());
-        tf_msgbox(nullptr, L"Could not open this file as a UMD ISO.", L"Tag Force Recomp", MB_ICONERROR);
+        tf_msgbox(nullptr, L"Could not open this file as a UMD ISO.", L"Tag Force 3 Recomp", MB_ICONERROR);
         iso.clear();
     }
     fprintf(stderr, "[run] ISO: %s\n", iso.c_str());
@@ -95,18 +95,18 @@ started:
     {   /* the game version is whatever was installed; its code is translated on first run (prepare.cpp) */
         if (data.empty()) data = exe_dir() + game_data_dir_name(game_id_iso(to_wide(iso)));
         std::string id = game_id_dir(data);
-        if (id.empty() || !iso_open_folder(data.c_str())) { tf_msgbox(nullptr, L"The game is not installed yet. Start the program without arguments and pick your ISO.", L"Tag Force Recomp", MB_ICONERROR); diag_flush(); return 1; }
+        if (id.empty() || !iso_open_folder(data.c_str())) { tf_msgbox(nullptr, L"The game is not installed yet. Start the program without arguments and pick your ISO.", L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; }
         game_id_set_built(id);
-        if (!code_ready(id)) { std::wstring err; if (!code_prepare(id, data, [](double, const wchar_t *m, void *) { fprintf(stderr, "[prepare] %ls\n", m); }, nullptr, &err)) { tf_msgbox(nullptr, err.c_str(), L"Tag Force Recomp", MB_ICONERROR); diag_flush(); return 1; } }
+        if (!code_ready(id)) { std::wstring err; if (!code_prepare(id, data, [](double, const wchar_t *m, void *) { fprintf(stderr, "[prepare] %ls\n", m); }, nullptr, &err)) { tf_msgbox(nullptr, err.c_str(), L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; } }
     }
     if (!acquire_save_lock()) { diag_flush(); return 1; }
     diag_start_game();
-    if (!jit_init()) { tf_msgbox(nullptr, L"Could not compile the translated game code (see the log in the logs folder). Delete the gen folder and start again; if it keeps failing, please report it.", L"Tag Force Recomp", MB_ICONERROR); diag_flush(); return 1; }
+    if (!jit_init()) { tf_msgbox(nullptr, L"Could not compile the translated game code (see the log in the logs folder). Delete the gen folder and start again; if it keeps failing, please report it.", L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; }
     ffmpeg_preload(); host_create(); k_init(); mods_init(); mpeg_prewarm(); texrepl_init(); plugins_load(); decomp_init(); display_init(); display_set_iso(iso.c_str()); if (!data.empty()) display_set_data(data.c_str());
     bool ok; module_load("SYSDIR/BOOT.BIN", &ok);
     const GenModule *boot = nullptr;
     { unsigned nm; const GenModule *gm = gen_modules(&nm); for (unsigned i = 0; i < nm; i++) if (!strcmp(gm[i].name, "BOOT")) boot = &gm[i]; }
-    if (!ok || !boot) { fprintf(stderr, "[run] SYSDIR/BOOT.BIN nao carregou\n"); tf_msgbox(nullptr, L"SYSDIR/BOOT.BIN not found: is this ISO of Yu-Gi-Oh! GX Tag Force?", L"Tag Force Recomp", MB_ICONERROR); diag_flush(); return 1; }
+    if (!ok || !boot) { fprintf(stderr, "[run] SYSDIR/BOOT.BIN nao carregou\n"); tf_msgbox(nullptr, L"SYSDIR/BOOT.BIN not found: is this ISO of Yu-Gi-Oh! GX Tag Force?", L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; }
     k_start_root(boot->entry, boot->gp, 0, 0);
     int rc = k_run();
     fprintf(stderr, "[run] todas as threads terminaram (rc=%d)\n", rc);

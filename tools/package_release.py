@@ -3,13 +3,13 @@
     python tools/package_release.py [--out gen/release] [--no-build] [--version 0.1-preview] [--extras]
 
 The package contains NO game data and no game code. It holds:
-  TagForceRecomp.exe   the generic runtime (no game code inside)
+  TagForce3Recomp.exe   the generic runtime (no game code inside)
   avcodec/avutil.dll   slim LGPL-only FFmpeg with just the ATRAC3/3+ and H.264 decoders (tools/build/build_ffmpeg_lite.sh)
   tcc/ include/        TinyCC (LGPL) and the one runtime header the generated code includes
   tools/               the Allegrex -> C translator (tools/translator/, Python scripts) and the embedded Python that runs it
   gen/nids_hle.tsv     names of the system calls the runtime implements
 The main zip carries NO mods (it stays as close to the original game as possible). The behavior mods of plugins/src/ (plugin.dll) go in a
-second zip, TagForceRecomp-Mods-<version>.zip, whose mods/ folder the player copies next to the exe; each ships switched off.
+second zip, TagForce3Recomp-Mods-<version>.zip, whose mods/ folder the player copies next to the exe; each ships switched off.
 With --extras it also builds the Enhanced Textures pack (mods/EnhancedTextures, switched off) and a Full pack (runtime + mods + textures),
 both cut into parts below the 2 GB release-asset limit; the parts of one pack are extracted into the same folder.
 On first run the program installs the game files from the player's ISO and translates the game's code on the player's machine
@@ -82,8 +82,8 @@ def package_extras(out, pkg, mods_pkg, version):
         'description=Remastered textures, menus and text in high resolution, plus the HD opening movie\n' % version)
     open(os.path.join(stage, 'disabled'), 'w').write('Switched off. Delete this file (or pick Textures: Enhanced on the launcher) to switch it on.\n')
     open(os.path.join(stage, 'README.txt'), 'w').write(
-        'Enhanced Textures - Tag Force Recomp %s\r\n\r\n'
-        'Extract EVERY part of this pack so that the "mods" folder lands next to TagForceRecomp.exe (merge folders if asked).\r\n'
+        'Enhanced Textures - Tag Force 3 Recomp %s\r\n\r\n'
+        'Extract EVERY part of this pack so that the "mods" folder lands next to TagForce3Recomp.exe (merge folders if asked).\r\n'
         'The pack starts switched off: open the launcher and set Textures to Enhanced (restart to apply).\r\n'
         'Use only this pack for textures; do not copy a second texture pack with the same hashes.\r\n\r\n'
         'CREDITS\r\n'
@@ -91,7 +91,7 @@ def package_extras(out, pkg, mods_pkg, version):
         '- Filipe Ramos: the Brazilian Portuguese (PT-BR) texture work.\r\n'
         '- Artknightt: the character sprites.\r\n'
         '- Real-ESRGAN (BSD-3-Clause): the AI upscaler used for the 2x versions and the HD opening movie.\r\n'
-        '- Menus, Deck Edit, duel screens and HD digits redrawn by the Tag Force Recomp contributors.\r\n'
+        '- Menus, Deck Edit, duel screens and HD digits redrawn by the Tag Force 3 Recomp contributors.\r\n'
         'Yu-Gi-Oh! and Tag Force are trademarks of Konami. Unofficial fan project; the textures are derived from the game.\r\n' % version)
     entries = []   # (source, path inside mods/EnhancedTextures)
     for n in ('mod.txt', 'disabled', 'README.txt'): entries.append((os.path.join(stage, n), n))
@@ -102,21 +102,21 @@ def package_extras(out, pkg, mods_pkg, version):
             if rel in TEX_SKIP or '.bak' in f: continue
             entries.append((os.path.join(dp, f), rel))
     tex_only = [(s, 'mods/EnhancedTextures/' + a) for s, a in entries]
-    write_parts(tex_only, out, 'TagForceRecomp-EnhancedTextures-%s' % version)
+    write_parts(tex_only, out, 'TagForce3Recomp-EnhancedTextures-%s' % version)
     full = []   # runtime + mods first, so part 1 is a playable game even before the textures arrive
     for base_dir in (pkg, mods_pkg):
         for dp, dn, fn in os.walk(base_dir):
             for f in sorted(fn):
-                if f != 'INSTALL.txt': full.append((os.path.join(dp, f), 'TagForceRecomp/' + os.path.relpath(os.path.join(dp, f), base_dir).replace(os.sep, '/')))
-    full += [(s, 'TagForceRecomp/' + a) for s, a in tex_only]
-    write_parts(full, out, 'TagForceRecomp-Full-%s' % version)
+                if f != 'INSTALL.txt': full.append((os.path.join(dp, f), 'TagForce3Recomp/' + os.path.relpath(os.path.join(dp, f), base_dir).replace(os.sep, '/')))
+    full += [(s, 'TagForce3Recomp/' + a) for s, a in tex_only]
+    write_parts(full, out, 'TagForce3Recomp-Full-%s' % version)
 
 
 def main():
     args = sys.argv[1:]
     out = os.path.abspath(args[args.index('--out') + 1]) if '--out' in args else os.path.join(ROOT, 'gen', 'release')
     version = args[args.index('--version') + 1] if '--version' in args else 'preview'
-    pkg = os.path.join(out, 'TagForceRecomp')
+    pkg = os.path.join(out, 'TagForce3Recomp')
     cache = os.path.join(out, 'cache')
     env = dict(os.environ, PATH=MSYS + os.pathsep + MSYS_USR + os.pathsep + os.environ['PATH'])
     if os.path.isdir(pkg) and '--no-build' not in args: shutil.rmtree(pkg)
@@ -124,7 +124,7 @@ def main():
     os.chdir(ROOT)
 
     # 1. the generic runtime
-    exe = os.path.join(pkg, 'TagForceRecomp.exe')
+    exe = os.path.join(pkg, 'TagForce3Recomp.exe')
     if '--no-build' not in args:
         run([sys.executable, 'tools/build/spv2h.py'], env=env)   # Vulkan shaders -> gen/gpu_spv.h
         rc = os.path.join(out, 'app.rc')
@@ -153,7 +153,7 @@ def main():
 
     # 3. behavior mods
     mods = [d for d in sorted(os.listdir('plugins/src')) if os.path.isdir(os.path.join('plugins/src', d)) and d not in SKIP_MODS]
-    mods_pkg = os.path.join(out, 'TagForceRecomp-Mods')   # the mods are NOT part of the main package: they get their own zip
+    mods_pkg = os.path.join(out, 'TagForce3Recomp-Mods')   # the mods are NOT part of the main package: they get their own zip
     if os.path.isdir(mods_pkg): shutil.rmtree(mods_pkg)
     mods_out = os.path.join(mods_pkg, 'mods')
     os.makedirs(mods_out, exist_ok=True)
@@ -175,9 +175,9 @@ def main():
         with open(os.path.join(dst, 'disabled'), 'w') as f:   # same marker the Mods page writes: the player opts in
             f.write('Mod switched off in the Mods menu. Delete this file (or use the menu) to switch it on.\n')
     open(os.path.join(mods_pkg, 'INSTALL.txt'), 'w').write(
-        'Tag Force Recomp - behavior mods - %s\r\n\r\n'
-        '1. Copy the "mods" folder of this zip into your TagForceRecomp folder (next to TagForceRecomp.exe); merge if it already exists.\r\n'
-        '2. Run TagForceRecomp.exe and open the Mods page: every mod here starts switched OFF; turn on the ones you want (applies on restart).\r\n\r\n'
+        'Tag Force 3 Recomp - behavior mods - %s\r\n\r\n'
+        '1. Copy the "mods" folder of this zip into your TagForce3Recomp folder (next to TagForce3Recomp.exe); merge if it already exists.\r\n'
+        '2. Run TagForce3Recomp.exe and open the Mods page: every mod here starts switched OFF; turn on the ones you want (applies on restart).\r\n\r\n'
         'Each mod folder has a README.md. Do not combine mods that hook the same game function (Card Randomizer, Player/Opponent Deck\r\n'
         'Randomizer and Better Decks all replace the decks): see docs/MODS.md. The SDK to make your own mods is in the source repository.\r\n' % version)
 
@@ -211,31 +211,31 @@ def main():
     for f in ('LICENSE', 'THIRD_PARTY.md', 'README.md'): shutil.copy(f, pkg)
     shutil.copytree('docs', os.path.join(pkg, 'docs'), ignore=shutil.ignore_patterns('adr', 'agents', 'internal'))
     open(os.path.join(pkg, 'START HERE.txt'), 'w').write(
-        'Tag Force Recomp - %s\r\n\r\n'
-        '1. Run TagForceRecomp.exe.\r\n'
+        'Tag Force 3 Recomp - %s\r\n\r\n'
+        '1. Run TagForce3Recomp.exe.\r\n'
         '2. Click "Select ISO..." and pick YOUR OWN copy of Yu-Gi-Oh! GX Tag Force (European release, ULES-00600)\r\n'
         '   or of Yu-Gi-Oh! GX Tag Force 3 (European release, ULES-01183).\r\n'
         '3. Click "Install and play". The first run copies the game files and prepares the game (a few minutes, only once).\r\n'
         '   Next time just click "Play"; the ISO is not needed any more.\r\n\r\n'
         'Nothing from the game is included in this download; everything is made on your computer from your own copy.\r\n'
-        'Mods are a separate download (TagForceRecomp-Mods zip of the same release): copy its mods folder next to the exe.\r\n'
+        'Mods are a separate download (TagForce3Recomp-Mods zip of the same release): copy its mods folder next to the exe.\r\n'
         'Tag Force 3: Vulkan is the default renderer; with Cheats on (launcher), L + R + Left/Right is fast-forward and F1/F12 save/load a state.\r\n'
         'The behavior mods of the Mods zip are made for Tag Force 1 and stay off in Tag Force 3.\r\n'
-        'This is an early preview: see docs/PREVIEW.md. Do not move TagForceRecomp.exe out of this folder.\r\n' % version)
+        'This is an early preview: see docs/PREVIEW.md. Do not move TagForce3Recomp.exe out of this folder.\r\n' % version)
 
     # 7. checks: nothing that looks like game data
     bad = [p for p in glob.glob(os.path.join(pkg, '**', '*'), recursive=True) if os.path.isfile(p) and p.lower().endswith(('.iso', '.prx', '.bin', '.pbp', '.c', '.bmp', '.at3', '.pmf'))]
     if bad: sys.exit('suspicious files in the package: %s' % bad)
 
     # 8. zip
-    zp = os.path.join(out, 'TagForceRecomp-%s-win64.zip' % version)
+    zp = os.path.join(out, 'TagForce3Recomp-%s-win64.zip' % version)
     if os.path.exists(zp): os.remove(zp)
     with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for dp, dn, fn in os.walk(pkg):
             for f in fn:
-                p = os.path.join(dp, f); z.write(p, os.path.join('TagForceRecomp', os.path.relpath(p, pkg)))
+                p = os.path.join(dp, f); z.write(p, os.path.join('TagForce3Recomp', os.path.relpath(p, pkg)))
     print('package: %s (%.1f MB)' % (zp, os.path.getsize(zp) / 1048576))
-    mz = os.path.join(out, 'TagForceRecomp-Mods-%s.zip' % version)
+    mz = os.path.join(out, 'TagForce3Recomp-Mods-%s.zip' % version)
     if os.path.exists(mz): os.remove(mz)
     with zipfile.ZipFile(mz, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for dp, dn, fn in os.walk(mods_pkg):

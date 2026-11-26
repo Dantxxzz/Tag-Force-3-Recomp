@@ -263,7 +263,7 @@ void mods_open_folder(void) {
     if (!exists(root)) {
         CreateDirectoryW(root.c_str(), nullptr);
         if (FILE *f = _wfopen((root + L"\\README.txt").c_str(), L"wb")) {
-            fputs("Tag Force Recomp mods\r\n\r\n"
+            fputs("Tag Force 3 Recomp mods\r\n\r\n"
                   "Each mod is a folder in here. Its files go at the same path they have on the ISO, for example:\r\n"
                   "    mods\\MyMod\\PSP_GAME\\USRDIR\\card\\cardm_e.cip\r\n\r\n"
                   "Optional: mods\\MyMod\\mod.txt with the lines name=, author=, version=, description=\r\n"

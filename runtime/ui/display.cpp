@@ -40,7 +40,7 @@ static uint64_t g_notify_until; static std::wstring g_notify_text;
 /* titulo da janela; execucoes de teste (scripts de tools/ definem TF_LOG_DIR) ficam marcadas, para nao serem confundidas com o jogo do
  * jogador (ex.: o teste de New Game abre sem save e mostra o seletor de idioma) */
 #include "capturas.inc"
-static const char *win_title(void) { static const char *t = getenv("TF_LOG_DIR") ? "Tag Force Recomp  [TESTE AUTOMATICO]" : "Tag Force Recomp"; return t; }
+static const char *win_title(void) { static const char *t = getenv("TF_LOG_DIR") ? "Tag Force 3 Recomp  [TESTE AUTOMATICO]" : "Tag Force 3 Recomp"; return t; }
 void display_notify(const char *msg) {
     if (!g_wnd) return;
     char t[200]; snprintf(t, sizeof t, "%s  -  %s", win_title(), msg); SetWindowTextA(g_wnd, t);
@@ -178,7 +178,7 @@ void display_set_renderer(int r) {
     ge_set_gpu(false); gpu_release_swapchain(); g_exclusive = false; g_on_main = false;   /* solta o backend atual (quadros sombra, texturas, swapchain) */
     int got = start_gpu(r);
     ge_set_texscale(); ge_set_msaa();   /* o backend novo comeca sem texturas nem quadros sombra: esvazia os caches do anterior (sem isso sobram quadrados brancos) */
-    if (got != r) tf_msgbox(g_wnd, L"Could not start the chosen renderer; using another available one.", L"Tag Force Recomp", MB_ICONWARNING);
+    if (got != r) tf_msgbox(g_wnd, L"Could not start the chosen renderer; using another available one.", L"Tag Force 3 Recomp", MB_ICONWARNING);
     g_gfx.renderer = got;
     gfx_save();
     apply_exclusive();   /* swapchain nova: reaplica o exclusivo */
@@ -274,7 +274,7 @@ static bool confirm(const wchar_t *text) {   /* caixa Sim/Nao (o jogo fica pausa
     if (const char *t = getenv("TF_CONFIRM_AUTO")) return atoi(t) != 0;   /* testes automaticos: responde sem abrir a caixa (1 = Sim, 0 = Nao) */
     extern volatile int g_diag_paused;
     g_diag_paused++; g_modal_seen = true;
-    int r = tf_msgbox(g_wnd, text, L"Tag Force Recomp", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
+    int r = tf_msgbox(g_wnd, text, L"Tag Force 3 Recomp", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
     g_diag_paused--;
     return r == IDYES;
 }
@@ -299,7 +299,7 @@ void display_ask_reset_text(const wchar_t *text) {
     else if (!g_data_w.empty()) cmd += L" --dados \"" + g_data_w + L"\"";
     STARTUPINFOW si = {sizeof si}; PROCESS_INFORMATION pi;
     if (!CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
-        tf_msgbox(g_wnd, L"Could not restart the game.", L"Tag Force Recomp", MB_ICONERROR); return;
+        tf_msgbox(g_wnd, L"Could not restart the game.", L"Tag Force 3 Recomp", MB_ICONERROR); return;
     }
     CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
     fprintf(stderr, "[run] reiniciando (novo processo %lu)\n", pi.dwProcessId);
