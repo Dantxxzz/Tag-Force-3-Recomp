@@ -5,7 +5,8 @@
  * This is an "events" list: the runtime fires short event names and RecompLauncher's list (hosted by them, see
  * docs/ACHIEVEMENTS.md and tools/achievements/tf3_events.json) maps each name to an achievement. Sources:
  *   - the save the game writes (and loads): the stats block and the card table, read with the offsets below;
- *   - the movies the game opens: staff roll (story ending), Exodia and Destiny Board wins.
+ *   - the movies the game opens: staff roll (story ending), Exodia and Destiny Board finishes. Those two also play when the CPU wins
+ *     that way, so they only count when the next save the game writes has one more win than the save before the movie.
  * TF3 save (DATA0, 0x20000 bytes, plain), checked against the game's own screens (List of Duelists, Card Album):
  *   +0x0FDF4 u32 duelist level - 1   +0x0FDF8 u32 duelist EXP (Status screen)
  *   +0x0FDFC u32 current DP          +0x0FE00 u32 DP earned in total (never goes down)
@@ -25,6 +26,9 @@
 #endif
 
 static bool g_on;
+static uint32_t g_wins = ~0u;          /* wins in the last save seen (~0: none yet) */
+static const char *g_pending;          /* a special-win movie played: fired at the next save only if it shows one more win */
+static uint32_t g_pending_wins;
 
 static uint32_t u32le(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
@@ -60,8 +64,12 @@ void ach_save(const uint8_t *d, size_t n, bool loaded) {
     const uint32_t level = u32le(d + 0x0FDF4) + 1;   /* Status screen "Duelist Level" (the save keeps it from 0) */
     static const uint32_t L[] = {10, 20, 30, 40, 50};
     if (level <= 99) thresholds(level, "level", L, 5);
-    static uint32_t last_wins = ~0u;
-    if (wins != last_wins) { last_wins = wins; char b[64]; snprintf(b, sizeof b, "%u wins, %u cards", wins, cards); rl_ach_presence(b); }
+    if (g_pending && !loaded) {   /* the Exodia / Destiny Board movie also plays when the CPU wins that way: count it only if we won */
+        if (wins > g_pending_wins) fire(g_pending);
+        g_pending = nullptr;
+    }
+    if (wins != g_wins) { char b[64]; snprintf(b, sizeof b, "%u wins, %u cards", wins, cards); rl_ach_presence(b); }
+    g_wins = wins;
 }
 
 /* The game opens its movies by disc sector (sce_lbn paths) as often as by name: match the sector of each movie, looked up once. */
@@ -74,9 +82,15 @@ void ach_disc_file_opened(uint32_t lba) {
     if (!looked) {
         looked = true;
         for (int i = 0; i < 4; i++) { uint32_t sz; bool d; if (iso_find(std::string("PSP_GAME/USRDIR/movie/") + MOVIE[i][0] + ".pmf", &at[i], &sz, &d) != 0) at[i] = 0; }
-        if (const char *t = getenv("TF_ACH_TEST_MOVIE")) { uint32_t sz; bool d; iso_find(std::string("PSP_GAME/USRDIR/movie/") + t + ".pmf", &at[0], &sz, &d); }   /* tests: another movie stands for the staff roll */
+        uint32_t sz; bool d;   /* tests: another movie stands for the staff roll / the Exodia finish */
+        if (const char *t = getenv("TF_ACH_TEST_MOVIE")) iso_find(std::string("PSP_GAME/USRDIR/movie/") + t + ".pmf", &at[0], &sz, &d);
+        if (const char *t = getenv("TF_ACH_TEST_EXODIA")) iso_find(std::string("PSP_GAME/USRDIR/movie/") + t + ".pmf", &at[2], &sz, &d);
     }
-    for (int i = 0; i < 4; i++) if (at[i] && lba == at[i]) { fprintf(stderr, "[ach] filme %s -> evento %s\n", MOVIE[i][0], MOVIE[i][1]); fire(MOVIE[i][1]); }
+    for (int i = 0; i < 4; i++) if (at[i] && lba == at[i]) {
+        fprintf(stderr, "[ach] filme %s -> evento %s\n", MOVIE[i][0], MOVIE[i][1]);
+        if (i < 2) fire(MOVIE[i][1]);                                                    /* staff roll: the story is over */
+        else if (g_wins != ~0u) { g_pending = MOVIE[i][1]; g_pending_wins = g_wins; }   /* special win: wait for the save after the duel */
+    }
 }
 
 void ach_casual(const char *reason) { if (g_on) rl_ach_casual(reason); }

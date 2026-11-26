@@ -30,6 +30,9 @@ Save layout used (Tag Force 3, ULES-01183), checked against the game's own Statu
 | `0x10F3C + (No. - 1) * 8` | u16 wins, losses, draws against each duelist (List of Duelists number) |
 | `0x11BA8 + card * 4` | 3627 entries: byte 0 flags (4 = in the album), byte 1 copies owned, byte 2 deck limit |
 
+The Exodia and Destiny Board movies also play when the CPU wins that way, so `exodia_win` and `destiny_board_win` are
+fired at the next save only when it has one more win than the save before the movie.
+
 ## Fair play
 
 Following the Recomp Achievements rules, unlocks count as **Casual** (not Ranked) after loading a save state (F12),
