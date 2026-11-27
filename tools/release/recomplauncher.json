@@ -1,0 +1,118 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "Dantxxzz/Tag-Force-3-Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your disc image (.iso) of Yu-Gi-Oh! GX Tag Force 3, European release ULES-01183.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "UMD_DATA.BIN" }
+    }
+  ],
+  "prepare": {
+    "program": ["TagForce3Recomp.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "Game files and translated code from your disc",
+    "done": ["{install}/jogo_ULES01183/_disco.tsv", "{install}/gen/ULES01183/translated.stamp"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["TagForce3Recomp.exe"],
+    "args": ["--data", "{install}/jogo_ULES01183"]
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [{ "path": "{install}/tagforce_recomp.ini" }]
+    }
+  ],
+  "settings": [
+    {
+      "id": "renderer", "label": "Renderer", "group": "Graphics",
+      "help": "Vulkan and Direct3D 11 draw on the GPU; Software uses the CPU.",
+      "choices": [
+        { "label": "Vulkan", "set": { "graficos/renderizador": "2" } },
+        { "label": "Direct3D 11", "set": { "graficos/renderizador": "1" } },
+        { "label": "Software", "set": { "graficos/renderizador": "0" } }
+      ],
+      "defaults": { "graficos/renderizador": "2" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Graphics",
+      "help": "What the game draws at. Match monitor follows your screen.",
+      "choices": [
+        { "label": "Match monitor", "set": { "graficos/resolucao": "0" } },
+        { "label": "480 x 272 (PSP)", "set": { "graficos/resolucao": "1" } },
+        { "label": "1280 x 720", "set": { "graficos/resolucao": "3" } },
+        { "label": "1920 x 1080", "set": { "graficos/resolucao": "4" } },
+        { "label": "2560 x 1440", "set": { "graficos/resolucao": "6" } },
+        { "label": "3840 x 2160", "set": { "graficos/resolucao": "8" } }
+      ],
+      "defaults": { "graficos/resolucao": "0" }
+    },
+    {
+      "id": "window", "label": "Window mode", "group": "Graphics",
+      "help": "F11 or Alt+Enter also switches in game.",
+      "choices": [
+        { "label": "Windowed", "set": { "graficos/tela": "0" } },
+        { "label": "Fullscreen borderless", "set": { "graficos/tela": "1" } },
+        { "label": "Fullscreen", "set": { "graficos/tela": "2" } }
+      ],
+      "defaults": { "graficos/tela": "0" }
+    },
+    {
+      "id": "fps", "label": "Frame rate", "group": "Graphics",
+      "help": "60 and 120 are made from the game's 30 by interpolation (experimental).",
+      "choices": [
+        { "label": "30 FPS (original)", "set": { "graficos/fps60": "0" } },
+        { "label": "60 FPS", "set": { "graficos/fps60": "1" } },
+        { "label": "120 FPS", "set": { "graficos/fps60": "2" } }
+      ],
+      "defaults": { "graficos/fps60": "1" }
+    },
+    {
+      "id": "sync", "label": "Synchronization", "group": "Graphics", "advanced": true,
+      "help": "Default avoids tearing. VSync waits for the monitor.",
+      "choices": [
+        { "label": "Default", "set": { "graficos/sincronizacao": "0" } },
+        { "label": "VSync", "set": { "graficos/sincronizacao": "1" } },
+        { "label": "Lowest latency", "set": { "graficos/sincronizacao": "2" } }
+      ],
+      "defaults": { "graficos/sincronizacao": "0" }
+    },
+    {
+      "id": "filter", "label": "Filter", "group": "Graphics", "advanced": true,
+      "help": "How the picture is scaled to the window.",
+      "choices": [
+        { "label": "Sharp pixels", "set": { "graficos/filtro": "0" } },
+        { "label": "Smoothed", "set": { "graficos/filtro": "1" } },
+        { "label": "Bilinear", "set": { "graficos/filtro": "2" } }
+      ],
+      "defaults": { "graficos/filtro": "1" }
+    },
+    {
+      "id": "aspect", "label": "Aspect ratio", "group": "Graphics", "advanced": true,
+      "help": "The game's own 16:9, stretched to the window, or 4:3.",
+      "choices": [
+        { "label": "16:9", "set": { "graficos/proporcao": "0" } },
+        { "label": "Stretch", "set": { "graficos/proporcao": "1" } },
+        { "label": "4:3", "set": { "graficos/proporcao": "2" } }
+      ],
+      "defaults": { "graficos/proporcao": "0" }
+    }
+  ],
+  "saves": ["{install}/ms0/PSP/SAVEDATA"],
+  "folders": {
+    "saves": [{ "path": "{install}/ms0/PSP/SAVEDATA" }],
+    "logs": [{ "path": "{install}/logs" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "Your Tag Force 3 save.", "open": "saves" },
+    { "id": "logs", "label": "Logs", "help": "A log of every session, for bug reports.", "open": "logs" }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } }
+  }
+}

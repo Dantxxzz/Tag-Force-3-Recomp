@@ -148,6 +148,7 @@ def main():
         sys.exit('--no-build needs an exe; build once without it')
     if os.path.isfile('assets/branding/yugioh.png'):
         shutil.copy('assets/branding/yugioh.png', pkg)
+    shutil.copy('tools/release/recomplauncher.json', pkg)   # RecompLauncher Easy Setup: at the top of the zip, next to the exe
 
     # 2. slim LGPL-only FFmpeg (tools/build/build_ffmpeg_lite.sh builds it once into gen/ffmpeg_lite)
     if not glob.glob('gen/ffmpeg_lite/avcodec-*.dll'):

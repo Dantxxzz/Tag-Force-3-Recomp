@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-11-27
+
+### Added
+- **RecompLauncher Easy Setup** (`recomplauncher.json` in the release zip): the player picks their ISO on RecompLauncher's setup screen,
+  the launcher installs the game files and translates the code (`TagForce3Recomp.exe --prepare --game=<iso>`, no window, progress
+  lines), and Play starts the game directly. Renderer, resolution, window mode, frame rate, sync, filter and aspect ratio show on
+  the game's page; saves and logs are known to the launcher.
+
+### Changed
+- Started from RecompLauncher (`RECOMPLAUNCHER=1`), the launcher window no longer checks GitHub for updates: RecompLauncher brings them.
+
 ## [0.8.1] - 2026-11-27
 
 ### Fixed

@@ -1,5 +1,7 @@
 # Tag Force 3 Recomp
 
+<a href="https://recomplauncher.com/game/tag-force-3-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 <p align="center"><img src="assets/branding/banner_tf3.png" alt="Yu-Gi-Oh! GX Tag Force 3" width="720"></p>
 
 Static recompilation of **Yu-Gi-Oh! GX Tag Force 3** (PSP, European release **ULES-01183**) to **native Windows**. The game's MIPS
