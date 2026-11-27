@@ -35,7 +35,7 @@ static uint32_t u32le(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 |
 void ach_init(void) {
     if (game_id_built() != "ULES-01183") return;   /* the list is Tag Force 3's; TF1 has another save layout */
     g_on = true;
-    rl_ach_set_info("", TF_APP_VERSION);
+    rl_ach_set_info("tag-force-3-recomp", TF_APP_VERSION);   /* RecompLauncher catalog id */
     const int conn = rl_ach_init("", nullptr, nullptr);
     if (getenv("RL_SESSION")) fprintf(stderr, "[ach] RecompLauncher: %s\n", conn ? "conectado (Recomp Achievements)" : "canal nao abriu");
 }

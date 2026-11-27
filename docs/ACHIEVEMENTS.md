@@ -8,8 +8,8 @@ The set is our own, inspired by the categories of the RetroAchievements set for 
 ## How it works
 
 This is an **events** list: the runtime fires short event names and RecompLauncher's hosted list maps each name to an
-achievement (format: [`third_party/rl_achievements/SPEC.md`](../third_party/rl_achievements/SPEC.md)). The list we send
-them is [`tools/achievements/tf3_events.json`](../tools/achievements/tf3_events.json).
+achievement (format: [`third_party/rl_achievements/SPEC.md`](../third_party/rl_achievements/SPEC.md)). The list (saved in the RecompLauncher developer hub; `console` is `psx` because the hub has no PSP entry yet, and an events list
+reads no console memory) is [`tools/achievements/tf3_events.json`](../tools/achievements/tf3_events.json).
 
 Code: [`runtime/mods/achievements.cpp`](../runtime/mods/achievements.cpp). Events come from two places:
 

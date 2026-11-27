@@ -203,7 +203,7 @@ static const Hotkey kHotkeys[] = {
     {VK_F4,  L"F4",  L"",              L"cycle the frame rate 30 / 60 / 120 FPS",          request_fps_cycle},
     {VK_F5,  L"F5",  L"",              L"switch textures Original / Enhanced",            request_texture_pack_switch},   /* compara com o visual do PSP original */
     {VK_F7,  L"F7",  L"",              L"same as F8",                                      marca_cpu},                     /* atalho antigo, mesma marca geral */
-    {VK_F8,  L"F8",  L"",              L"report a problem: graphics, CPU, anything (note + captures + duel state); for something specific. Controller quick marks (no note): L3 = graphics glitch, R3 = performance problem, Start + Select = audio problem", marca_graf},   /* marca geral: nota + quadros + estado do duelo */
+    {VK_F8,  L"F8",  L"",              L"report a problem: graphics, CPU, anything (note + captures + duel state); for something specific. With the diagnostic captures on (F9), controller quick marks (no note): L3 = graphics glitch, R3 = performance problem, Start + Select = audio problem", marca_graf},   /* marca geral: nota + quadros + estado do duelo */
     {'P',    L"P",   L"",              L"report a flicker: same mark as F8, the note box opens already tagged as flicker (say where, or leave it empty to have it searched automatically)", marca_piscada},
     {VK_F9,  L"F9",  L"",              L"turn the diagnostic captures on / off",           cap_toggle},
     {VK_F11, L"F11", L" or Alt+Enter", L"fullscreen",                                      toggle_fullscreen},
@@ -1139,7 +1139,11 @@ static uint32_t read_pad(void) {
         WORD x = s.pad.buttons;
         { static WORD ult[4] = {0xFFFF, 0xFFFF, 0xFFFF, 0xFFFF}; if (x != ult[i]) { if (ult[i] == 0xFFFF) fprintf(stderr, "[pad] controle XInput %lu detectado%c", (unsigned long)i, 10); fprintf(stderr, "[pad] %lu botoes=0x%04x (L3=0x40 R3=0x80) quadro %llu%c", (unsigned long)i, (unsigned)x, (unsigned long long)g_frames, 10); ult[i] = x; } }   /* diagnostico: so quando muda */
         {   /* marcas rapidas (sem caixa de nota): L3 = grafico, R3 = performance, Start + Select = audio (F8 segue sendo a marca detalhada, com nota) */
-          static bool l3, r3, ss; const bool bl = (x & 0x0040) != 0, br = (x & 0x0080) != 0, bs = (x & 0x0030) == 0x0030;
+          /* only in the diagnostic mode (F9) or with TF_QUICK_MARKS: players press L3/R3 by accident, and each mark saves full-size captures
+           * and the last ~1.5 s of frames, which stalls the game for seconds at 4x (player report "the game stops when pressing R3", v0.8.0) */
+          static const bool always = getenv("TF_QUICK_MARKS") != nullptr;
+          static bool l3, r3, ss; const bool on = g_cap_on || always;
+          const bool bl = on && (x & 0x0040) != 0, br = on && (x & 0x0080) != 0, bs = on && (x & 0x0030) == 0x0030;
           if (bl && !l3) marca_rapida(1); if (br && !r3) marca_rapida(2); if (bs && !ss) marca_rapida(3); l3 = bl; r3 = br; ss = bs; }
         b |= bindings::gamepad(x | (s.pad.lt > 100 ? 0x10000 : 0) | (s.pad.rt > 100 ? 0x20000 : 0));
         const int dz = 16000;

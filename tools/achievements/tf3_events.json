@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "game": "yu-gi-oh-gx-tag-force-3-recomp",
+  "game": "tag-force-3-recomp",
   "source": "events",
-  "console": "psp",
+  "console": "psx",
   "copies": ["ULES-01183"],
   "versions": ">=0.8.0",
   "achievements": [

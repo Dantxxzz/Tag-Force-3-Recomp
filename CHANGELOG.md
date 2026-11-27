@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-27
+
+### Fixed
+- Pressing R3 (or L3, or Start + Select) on a controller no longer freezes the game for seconds: those quick diagnostic marks save
+  full-size captures and the last ~1.5 s of frames, and now only work with the diagnostic captures on (F9). Reported by a player on RecompLauncher.
+
+### Changed
+- Achievements identify the game with its RecompLauncher catalog id (`tag-force-3-recomp`).
+
 ## [0.8.0] - 2026-11-26
 
 ### Added
