@@ -919,7 +919,7 @@ std::string launcher_pick_iso(std::wstring *data) {
     SendMessageW(g_wnd, DM_SETDEFID, ID_PLAY, 0);
     SetTimer(g_wnd, TIMER_UI, 60, nullptr);
     mods_reload();
-    if (GetPrivateProfileIntW(L"geral", L"verificar_atualizacao", 1, ini_path().c_str()) != 0) std::thread(update_check_thread, g_wnd).detach();   /* verificar_atualizacao=0 turns it off */
+    if (!getenv("RECOMPLAUNCHER") && GetPrivateProfileIntW(L"geral", L"verificar_atualizacao", 1, ini_path().c_str()) != 0) std::thread(update_check_thread, g_wnd).detach();   /* verificar_atualizacao=0 turns it off; RecompLauncher brings the updates itself */
     if (!g_installed) g_page = PG_GAME;   /* primeira vez: comeca pela instalacao */
     refresh();
     ShowWindow(g_wnd, SW_SHOW); UpdateWindow(g_wnd);

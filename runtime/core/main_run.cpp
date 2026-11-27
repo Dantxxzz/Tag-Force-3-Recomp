@@ -26,6 +26,38 @@ bool iso_install(const wchar_t *iso, const wchar_t *dest, InstProgress cb, void 
 bool iso_verify(const wchar_t *iso, const wchar_t *dest, InstProgress cb, void *ctx, std::wstring *err);
 static void cli_progress(double f, const wchar_t *m, void *) { static int last = -1; int p = (int)(f * 100); if (p != last) { last = p; fprintf(stderr, "[instalar] %3d%% %ls\n", p, m); } }
 
+/* RecompLauncher Easy Setup (recomplauncher.json, "prepare"): --prepare [--game=<iso>] installs the game files from the player's ISO next to
+ * the exe and translates the game's code, with no window, printing "progress <0..1> <text>" lines on stdout as the launcher reads them.
+ * Without --game it reuses the installed folder (keeps_copy: a new release only translates again). Exit 0 = ready to play. */
+void diag_flush(void);
+struct PrepStep { double base, span; };
+static void prep_line(double f, const wchar_t *m) { printf("progress %.3f %s\n", f < 0 ? 0 : f > 1 ? 1 : f, to_utf8(m ? m : L"").c_str()); fflush(stdout); }
+static void prep_progress(double f, const wchar_t *m, void *ctx) {
+    const PrepStep *s = (const PrepStep *)ctx; static int last = -1; const int p = (int)((s->base + f * s->span) * 1000);
+    if (p != last) { last = p; prep_line(s->base + f * s->span, m); }
+}
+static int prepare_for_launcher(const std::wstring &iso) {
+    auto fail = [](const wchar_t *m) { printf("%s\n", to_utf8(m).c_str()); fflush(stdout); diag_flush(); return 1; };
+    std::string id = iso.empty() ? "" : game_id_iso(iso);
+    if (!iso.empty() && id.empty()) return fail(L"This file is not a PSP disc image (.iso). Pick your own Yu-Gi-Oh! GX Tag Force 3 ISO (ULES-01183).");
+    if (!iso.empty() && id != "ULES-01183") return fail((L"This disc image is " + to_wide(id) + L", not Yu-Gi-Oh! GX Tag Force 3 (Europe, ULES-01183). Pick that one.").c_str());
+    if (iso.empty()) id = "ULES-01183";   /* no copy given: the installed Tag Force 3 folder */
+    const std::wstring dest = exe_dir() + game_data_dir_name(id);
+    const bool have = GetFileAttributesW((dest + L"\\_disco.tsv").c_str()) != INVALID_FILE_ATTRIBUTES;
+    if (!iso.empty() && !have) {
+        prep_line(0, L"Copying the game files from your disc image");
+        PrepStep s{0.0, 0.3}; std::wstring err;
+        if (!iso_install(iso.c_str(), dest.c_str(), prep_progress, &s, &err)) return fail((L"Could not install the game files: " + err).c_str());
+    } else if (!have) return fail(L"The game is not installed yet: pick your Tag Force 3 ISO (ULES-01183) on the setup screen.");
+    const std::string inst = game_id_dir(dest);
+    if (inst.empty()) return fail(L"The installed game folder is incomplete: pick your ISO again on the setup screen.");
+    if (code_ready(inst)) { prep_line(1, L"Already built"); diag_flush(); return 0; }
+    PrepStep s{0.3, 0.7}; std::wstring err;
+    prep_line(0.3, L"Translating the game's code (about 2 minutes, only once)");
+    if (!code_prepare(inst, dest, prep_progress, &s, &err)) return fail((L"Could not translate the game's code: " + err).c_str());
+    prep_line(1, L"Ready to play"); diag_flush(); return 0;
+}
+
 
 void diag_init(void);
 void diag_start_game(void);
@@ -59,13 +91,17 @@ int main() {
     diag_init();
     std::string iso;
     int argc; wchar_t **argv = CommandLineToArgvW(GetCommandLineW(), &argc);   /* argv em UTF-16: caminhos com acento */
-    std::wstring data, cli_iso, cli_dest; int cli = 0;   /* cli: 1 = --install, 2 = --verify (the Portuguese spellings --instalar/--verificar/--dados still work) */
+    std::wstring data, cli_iso, cli_dest, prep_iso; int cli = 0; bool prep = false;   /* cli: 1 = --install, 2 = --verify (the Portuguese spellings --instalar/--verificar/--dados still work) */
     for (int i = 1; i < argc; i++) {
-        if (!wcscmp(argv[i], L"--iso") && i + 1 < argc) iso = to_utf8(argv[++i]);
+        if (!wcscmp(argv[i], L"--prepare")) prep = true;   /* RecompLauncher Easy Setup (prepare_for_launcher) */
+        else if (!wcsncmp(argv[i], L"--game=", 7)) prep_iso = argv[i] + 7;
+        else if (!wcscmp(argv[i], L"--game") && i + 1 < argc) prep_iso = argv[++i];
+        else if (!wcscmp(argv[i], L"--iso") && i + 1 < argc) iso = to_utf8(argv[++i]);
         else if ((!wcscmp(argv[i], L"--data") || !wcscmp(argv[i], L"--dados")) && i + 1 < argc) data = argv[++i];
         else if ((!wcscmp(argv[i], L"--install") || !wcscmp(argv[i], L"--verify") || !wcscmp(argv[i], L"--instalar") || !wcscmp(argv[i], L"--verificar")) && i + 1 < argc) { cli = argv[i][2] == L'i' ? 1 : 2; cli_iso = argv[++i]; if (i + 1 < argc && wcsncmp(argv[i + 1], L"--", 2)) cli_dest = argv[++i]; }
     }
     LocalFree(argv);
+    if (prep) return prepare_for_launcher(prep_iso);
     if (const wchar_t *cl = wcsstr(GetCommandLineW(), L"--prepare-textures")) { (void)cl;   /* no window: fills the BC7 cache of mods/EnhancedTextures (the launcher does the same after installing) */
         std::wstring err; texrepl_prewarm((exe_dir() + L"mods\\EnhancedTextures\\textures").c_str(), exe_dir().c_str(), 0, cli_progress, nullptr, &err);
         if (!err.empty()) fprintf(stderr, "%ls\n", err.c_str());
