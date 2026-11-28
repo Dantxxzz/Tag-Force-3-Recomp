@@ -198,6 +198,7 @@ static void request_fps_cycle(void) { g_pending_fps = true; }
 
 /* As teclas de funcao da janela, TODAS aqui (hotkeys.h): tecla, nome extra para a ajuda, descricao e acao. Para criar uma, basta uma linha. */
 struct Hotkey { int vk; const wchar_t *key, *also, *help; void (*run)(void); };
+static void ff_toggle(void);   /* fast-forward shortcut, next to display_set_speed */
 static const Hotkey kHotkeys[] = {
     {VK_F3,  L"F3",  L"",              L"show FPS",                                        toggle_fps_overlay},
     {VK_F4,  L"F4",  L"",              L"cycle the frame rate 30 / 60 / 120 FPS",          request_fps_cycle},
@@ -207,6 +208,7 @@ static const Hotkey kHotkeys[] = {
     {'P',    L"P",   L"",              L"report a flicker: same mark as F8, the note box opens already tagged as flicker (say where, or leave it empty to have it searched automatically)", marca_piscada},
     {VK_F9,  L"F9",  L"",              L"turn the diagnostic captures on / off",           cap_toggle},
     {VK_F11, L"F11", L" or Alt+Enter", L"fullscreen",                                      toggle_fullscreen},
+    {VK_OEM_3, L"`",  L" (key left of 1) or R3", L"fast-forward 3x on / off",            ff_toggle},
 };
 static const Hotkey *find_hotkey(int vk) { for (const Hotkey &k : kHotkeys) if (k.vk == vk) return &k; return nullptr; }
 bool hotkey_run(int vk, bool fresh) { const Hotkey *k = find_hotkey(vk); if (!k) return false; if (fresh) k->run(); return true; }
@@ -582,6 +584,14 @@ void audio_out_speed(int n);
 static volatile int g_speed = 1;   /* fast-forward (Cheats menu): the game runs g_speed times faster; 1 = normal */
 void plugins_host_frame(void);   /* plugins.cpp */
 void display_set_speed(int n) { g_speed = n < 1 ? 1 : n > 8 ? 8 : n; audio_out_speed(g_speed); }
+/* Fast-forward shortcut (R3 on a controller, the key left of 1 on the keyboard): normal speed <-> 3x, without opening the Cheats menu
+ * (player request on RecompLauncher). Like the Cheats fast-forward, it makes achievement unlocks Casual. */
+static void ff_toggle(void) {
+    extern void ach_casual(const char *); extern void display_notify(const char *msg);
+    fprintf(stderr, "[ff] atalho: %s\n", g_speed > 1 ? "velocidade normal" : "avanco rapido 3x");
+    if (g_speed > 1) { display_set_speed(1); display_notify("Normal speed"); }
+    else { display_set_speed(3); ach_casual("speedhack"); display_notify("Fast-forward 3x (R3 or the key left of 1 to stop)"); }
+}
 double audio_out_dump(const wchar_t *path);
 std::wstring diag_session_prefix(void);
 const uint32_t *mpeg_hd_present(int *w, int *h, uint32_t *ver);
@@ -1144,6 +1154,7 @@ static uint32_t read_pad(void) {
           static const bool always = getenv("TF_QUICK_MARKS") != nullptr;
           static bool l3, r3, ss; const bool on = g_cap_on || always;
           const bool bl = on && (x & 0x0040) != 0, br = on && (x & 0x0080) != 0, bs = on && (x & 0x0030) == 0x0030;
+          { static bool r3ff; const bool b3 = !on && (x & 0x0080) != 0; if (b3 && !r3ff) ff_toggle(); r3ff = b3; }   /* outside the diagnostic mode R3 is the fast-forward shortcut */
           if (bl && !l3) marca_rapida(1); if (br && !r3) marca_rapida(2); if (bs && !ss) marca_rapida(3); l3 = bl; r3 = br; ss = bs; }
         b |= bindings::gamepad(x | (s.pad.lt > 100 ? 0x10000 : 0) | (s.pad.rt > 100 ? 0x20000 : 0));
         const int dz = 16000;
