@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-11-27
+
+### Added
+- **Fast-forward shortcut:** R3 on a controller, or the key left of 1 on the keyboard, turns fast-forward 3x on and off, without the
+  Cheats menu (player request on RecompLauncher). Like the Cheats fast-forward, it makes achievement unlocks Casual.
+
 ## [0.8.2] - 2026-11-27
 
 ### Added

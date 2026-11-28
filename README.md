@@ -28,7 +28,8 @@ not supported. The behavior mods and the Enhanced Textures pack below were made 
 
 **Quick play:** download `TagForce3Recomp-<version>-win64.zip` from [Releases](../../releases), extract it, run `TagForce3Recomp.exe`,
 click **Select ISO...**, pick your Tag Force 3 ISO (ULES-01183) and click **Install and play**. The first start translates the game
-(about 2 minutes, only once). F1 saves a state, F12 loads it; L+R+Left/Right toggles fast-forward (Cheats on in the launcher).
+(about 2 minutes, only once). R3 on a controller (or the key left of 1) turns fast-forward 3x on and off. With Cheats on in the
+launcher, F1 saves a state, F12 loads it and L+R+Left/Right picks the fast-forward speed.
 
 The rest of this README is the original project's documentation (written for Tag Force 1, ULES-00600); the same runtime also still runs TF1.
 
