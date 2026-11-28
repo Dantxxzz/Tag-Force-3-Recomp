@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-11-28
+
+### Changed
+- The fast-forward shortcut (R3 / the key left of 1) now steps through the speeds: each press goes one step faster, 2x, 3x ... 8x,
+  and the press after 8x goes back to normal speed (it used to switch between normal and 3x).
+
 ## [0.8.3] - 2026-11-27
 
 ### Added

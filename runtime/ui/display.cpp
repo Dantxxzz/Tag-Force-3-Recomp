@@ -208,7 +208,7 @@ static const Hotkey kHotkeys[] = {
     {'P',    L"P",   L"",              L"report a flicker: same mark as F8, the note box opens already tagged as flicker (say where, or leave it empty to have it searched automatically)", marca_piscada},
     {VK_F9,  L"F9",  L"",              L"turn the diagnostic captures on / off",           cap_toggle},
     {VK_F11, L"F11", L" or Alt+Enter", L"fullscreen",                                      toggle_fullscreen},
-    {VK_OEM_3, L"`",  L" (key left of 1) or R3", L"fast-forward 3x on / off",            ff_toggle},
+    {VK_OEM_3, L"`",  L" (key left of 1) or R3", L"fast-forward: each press 1 step faster (2x ... 8x), then back to normal", ff_toggle},
 };
 static const Hotkey *find_hotkey(int vk) { for (const Hotkey &k : kHotkeys) if (k.vk == vk) return &k; return nullptr; }
 bool hotkey_run(int vk, bool fresh) { const Hotkey *k = find_hotkey(vk); if (!k) return false; if (fresh) k->run(); return true; }
@@ -584,13 +584,17 @@ void audio_out_speed(int n);
 static volatile int g_speed = 1;   /* fast-forward (Cheats menu): the game runs g_speed times faster; 1 = normal */
 void plugins_host_frame(void);   /* plugins.cpp */
 void display_set_speed(int n) { g_speed = n < 1 ? 1 : n > 8 ? 8 : n; audio_out_speed(g_speed); }
-/* Fast-forward shortcut (R3 on a controller, the key left of 1 on the keyboard): normal speed <-> 3x, without opening the Cheats menu
- * (player request on RecompLauncher). Like the Cheats fast-forward, it makes achievement unlocks Casual. */
+/* Fast-forward shortcut (R3 on a controller, the key left of 1 on the keyboard), without opening the Cheats menu (player requests on
+ * RecompLauncher): each press goes one step faster, 1x -> 2x -> 3x ... -> 8x, and the press after 8x goes back to normal speed.
+ * Like the Cheats fast-forward, it makes achievement unlocks Casual. */
 static void ff_toggle(void) {
     extern void ach_casual(const char *); extern void display_notify(const char *msg);
-    fprintf(stderr, "[ff] atalho: %s\n", g_speed > 1 ? "velocidade normal" : "avanco rapido 3x");
-    if (g_speed > 1) { display_set_speed(1); display_notify("Normal speed"); }
-    else { display_set_speed(3); ach_casual("speedhack"); display_notify("Fast-forward 3x (R3 or the key left of 1 to stop)"); }
+    const int next = g_speed >= 8 ? 1 : g_speed + 1;
+    fprintf(stderr, "[ff] atalho: %dx -> %dx\n", (int)g_speed, next);
+    display_set_speed(next);
+    if (next == 1) { display_notify("Normal speed"); return; }
+    ach_casual("speedhack");
+    char t[96]; snprintf(t, sizeof t, "Fast-forward %dx (R3 / the key left of 1: %s)", next, next == 8 ? "back to normal" : "faster"); display_notify(t);
 }
 double audio_out_dump(const wchar_t *path);
 std::wstring diag_session_prefix(void);

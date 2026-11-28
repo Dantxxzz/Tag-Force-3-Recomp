@@ -223,7 +223,7 @@ def main():
         '   Next time just click "Play"; the ISO is not needed any more.\r\n\r\n'
         'Nothing from the game is included in this download; everything is made on your computer from your own copy.\r\n'
         'Mods are a separate download (TagForce3Recomp-Mods zip of the same release): copy its mods folder next to the exe.\r\n'
-        'Tag Force 3: Vulkan is the default renderer. R3 on a controller (or the key left of 1) turns fast-forward 3x on / off; with Cheats on (launcher), L + R + Left/Right picks the speed and F1/F12 save/load a state.\r\n'
+        'Tag Force 3: Vulkan is the default renderer. R3 on a controller (or the key left of 1) is fast-forward: each press 1 step faster (2x ... 8x), then back to normal; with Cheats on (launcher), L + R + Left/Right picks the speed and F1/F12 save/load a state.\r\n'
         'The behavior mods of the Mods zip are made for Tag Force 1 and stay off in Tag Force 3.\r\n'
         'This is an early preview: see docs/PREVIEW.md. Do not move TagForce3Recomp.exe out of this folder.\r\n' % version)
 
