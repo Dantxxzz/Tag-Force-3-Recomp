@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-11-29
+
+### Fixed
+- Steam Deck / Proton: the controller stopped working after the first button press (for example on the language screen of a new game).
+  The game only read the controller while Windows named its window as the one in front, which Proton and the Steam Deck's game mode
+  don't always do. Now the controller is read whenever no other program is in front, and always under Proton. The keyboard still only
+  counts while the game's window is in front. Reported by a player on RecompLauncher.
+
+### Added
+- The log notes when the game's window gains or loses focus, and writes a short pulse every 30 s, so a "it froze" report shows
+  whether the game kept running.
+
 ## [0.8.4] - 2026-11-28
 
 ### Changed
