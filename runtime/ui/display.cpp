@@ -1177,13 +1177,25 @@ static uint32_t read_pad(void) {
 static uint32_t read_keys(void);
 static uint32_t g_src_keys, g_src_pad;   /* so para o log: de onde veio cada botao */
 static uint32_t read_keyboard(void) {
-    if (!g_ready || GetForegroundWindow() != g_wnd) return 0;
-    /* digitando o nome (caixa dentro do jogo): o teclado e so texto; ao fechar, o Enter que confirmou nao vira START */
-    static bool typing_before; const bool typing = text_input_in_game();
-    if (typing_before && !typing) g_keys_held_after_menu = true;
-    typing_before = typing;
-    uint32_t keys = typing ? 0 : read_keys();
-    if (g_keys_held_after_menu) { if (keys) keys = 0; else g_keys_held_after_menu = false; }
+    if (!g_ready) return 0;
+    /* Focus: the keyboard only counts while our window is in front. The controller also counts when Windows names no window, one of our
+     * own process, or under Proton/Wine: on the Steam Deck (gamescope) GetForegroundWindow can name another window while the game is the
+     * one on screen, and the controller stopped after the first press (player report, v0.8.2). */
+    static const bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != nullptr;
+    const HWND fg = GetForegroundWindow(); DWORD fg_pid = 0; if (fg) GetWindowThreadProcessId(fg, &fg_pid);
+    const bool front = fg == g_wnd, ours = front || !fg || fg_pid == GetCurrentProcessId();
+    { static int last = -1; const int st = front ? 1 : ours ? 2 : 0;
+      if (st != last) { last = st; fprintf(stderr, "[foco] quadro %llu: %s%s\n", (unsigned long long)g_frames, st == 1 ? "janela do jogo em primeiro plano" : st == 2 ? "nenhuma janela / outra janela do jogo em primeiro plano" : "outro programa em primeiro plano", wine ? " (Proton/Wine: o controle continua sendo lido)" : ""); } }
+    uint32_t keys = 0;
+    if (front) {
+        /* digitando o nome (caixa dentro do jogo): o teclado e so texto; ao fechar, o Enter que confirmou nao vira START */
+        static bool typing_before; const bool typing = text_input_in_game();
+        if (typing_before && !typing) g_keys_held_after_menu = true;
+        typing_before = typing;
+        keys = typing ? 0 : read_keys();
+        if (g_keys_held_after_menu) { if (keys) keys = 0; else g_keys_held_after_menu = false; }
+    }
+    if (!ours && !wine) { g_src_keys = keys; g_src_pad = 0; return keys; }
     const uint32_t pad = read_pad();
     g_src_keys = keys; g_src_pad = pad;
     return keys | pad;

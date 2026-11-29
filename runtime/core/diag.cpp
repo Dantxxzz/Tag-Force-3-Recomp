@@ -48,10 +48,14 @@ void k_dump_threads(void);
 CPU *k_current_cpu(void);
 extern "C" { extern uint32_t g_trace[1024]; extern uint32_t g_trace_i; }
 static DWORD WINAPI watchdog_thread(void *) {
-    uint64_t last = g_diag_frames; DWORD since = GetTickCount(); bool reported = false;
+    uint64_t last = g_diag_frames; DWORD since = GetTickCount(), beat = GetTickCount(); bool reported = false;
     for (;;) {
         Sleep(500);
         uint64_t f = g_diag_frames;
+        if (GetTickCount() - beat >= 30000) {   /* pulse: a log from a player who says "it froze" shows whether the game kept running */
+            beat = GetTickCount();
+            fprintf(stderr, "[pulso] quadro %llu, tempo virtual %llu us\n", (unsigned long long)f, (unsigned long long)k_now_us());
+        }
         if (f != last || g_diag_paused) { last = f; since = GetTickCount(); reported = false; continue; }
         if (!reported && GetTickCount() - since > 5000) {
             reported = true;
