@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-11-29
+
+### Changed
+- Steam Deck / Linux (Proton): with no renderer chosen, the game now starts with Direct3D 11 (through DXVK) instead of Vulkan. A player's
+  Steam Deck closed the game on the first button press of the language screen with the Vulkan renderer. The renderer can still be
+  changed on the game's page in RecompLauncher or in the launcher. Windows is unchanged.
+
 ## [0.8.5] - 2026-11-29
 
 ### Fixed

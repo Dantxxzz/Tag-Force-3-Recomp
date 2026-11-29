@@ -15,7 +15,13 @@ GfxSettings g_gfx = {GFX_FILTER_SHARP, GFX_ASPECT_ORIGINAL, false, 1, GFX_RENDER
  * trabalho enviado depois de um Present espera a troca de buffers do Windows (o vblank), e a GPU, com folga (30% ocupada), terminava 21-26 ms
  * depois da saida. O Vulkan (MAILBOX, intermediario na frente do quadro real) nao tem essa trava: replay de 12000 quadros da sessao 20261124_213822,
  * atrasados 182 -> 55, entradas no modo adiado 11 -> 7, imagens identicas pixel a pixel. Sem Vulkan, display.cpp cai para o D3D11. */
-int gfx_default_renderer(void) { return game_id_built() == "ULES-01183" ? GFX_RENDER_VULKAN : GFX_RENDER_D3D11; }
+/* No choice in the .ini: Vulkan in TF3, Direct3D 11 in the others. Under Proton/Wine (Steam Deck, Linux) always Direct3D 11: it runs through DXVK,
+ * the path most games use there, while this runtime's own Vulkan path closed the game on the first button press on a Steam Deck (v0.8.4 report). */
+int gfx_default_renderer(void) {
+    static const bool wine = GetProcAddress(GetModuleHandleA("ntdll.dll"), "wine_get_version") != nullptr;
+    if (wine) return GFX_RENDER_D3D11;
+    return game_id_built() == "ULES-01183" ? GFX_RENDER_VULKAN : GFX_RENDER_D3D11;
+}
 
 static std::wstring ini_path() { return app_ini_path(); }
 /* Video memory of the best adapter, in MB (dedicated; for integrated GPUs a quarter of the shared system memory), and whether it is an integrated one.
