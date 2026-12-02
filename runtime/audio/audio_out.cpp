@@ -254,6 +254,12 @@ static bool wasapi_session(IMMDeviceEnumerator *en, bool first) {
             last = t;
             if (nf) {
                 render(tmp.data(), nf, rate);
+                {   /* breadcrumbs straight to the log file (diag_now): the first block with sound handed to WASAPI, then a heartbeat every ~10 s
+                     * (a Steam Deck/Proton crash right after the first sound effect left no trace in the log) */
+                    extern void diag_now(const char *); static bool first = true; static uint32_t beat;
+                    if (first) for (UINT32 i = 0; i < nf * 2; i++) if (tmp[i] != 0.0f) { first = false; diag_now("[audio] primeiro bloco com som entregue ao WASAPI\n"); break; }
+                    if (++beat % 1000 == 0) { char b[96]; snprintf(b, sizeof b, "[audio] saida viva (%u blocos)\n", beat); diag_now(b); }
+                }
                 BYTE *p = nullptr;
                 if (FAILED(rc->GetBuffer(nf, &p))) break;
                 if (is_float) { float *o = (float *)p; for (UINT32 i = 0; i < nf; i++) { for (uint32_t c = 0; c < ch; c++) o[i * ch + c] = c < 2 ? tmp[i * 2 + c] : 0.0f; if (ch == 1) o[i] = 0.5f * (tmp[i * 2] + tmp[i * 2 + 1]); } }
@@ -347,6 +353,7 @@ double audio_out_dump(const wchar_t *path) {
  * device thread adapts the read speed. */
 void audio_out_mix(uint64_t *cursor, const int16_t *src, uint32_t frames, bool stereo, int lvol, int rvol) {
     if (!g_on || !src || g_skip || !frames) return;
+    { static bool first = true; if (first) for (uint32_t i = 0; i < frames * (stereo ? 2u : 1u); i++) if (src[i]) { first = false; extern void diag_now(const char *); diag_now("[audio] primeiro som do jogo recebido\n"); break; } }
     std::lock_guard<std::mutex> lk(g_mx);
     Chan *ch = chan_for(cursor);
     const double t = now_ms();

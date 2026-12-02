@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-01
+
+### Fixed
+- Cheats page in the launcher: with Tag Force 3 installed, the cheats that only exist for Tag Force 1 (see the opponent's cards, DP
+  multiplier, unlock everything, remove banlist, unlimited copies) are greyed out and say "Tag Force 1 only". In Tag Force 3 the Cheats
+  switch gives fast-forward and save states (F1 / F12). (GitHub issue #2.)
+
+### Added
+- Log breadcrumbs written straight to the log file, so a crash that leaves no report still shows how far the game got: the first call
+  of each PSP system function, the first sound the game plays, the first sound handed to Windows, and an audio heartbeat. For the
+  Steam Deck crash on the language screen (GitHub issue #1).
+
 ## [0.8.6] - 2026-11-29
 
 ### Changed

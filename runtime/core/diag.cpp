@@ -33,6 +33,9 @@ static DWORD WINAPI tee_thread(void *h) {
     }
     return 0;
 }
+/* Straight into the log file, without the stderr pipe: a line written here is in the file even if the process dies a moment later
+ * (a Steam Deck/Proton crash left no trace: the last stderr lines were still in the pipe). */
+void diag_now(const char *line) { if (g_logf) { fputs(line, g_logf); fflush(g_logf); } }
 /* Ao sair: fecha a ponta de escrita do pipe e espera o tee gravar o que falta (antes o ExitProcess cortava a ultima linha
  * do log, ex.: "[perf] sessao: ... (448 f"). Espera no maximo 1 s. */
 static HANDLE g_tee; static int g_efd = 2;

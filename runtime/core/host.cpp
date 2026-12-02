@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -142,6 +143,12 @@ void psp_call(CPU *c, uint32_t addr) {
     { const FastCall &f = fast_slot(addr); if (f.addr == addr && f.fn) { f.fn(c); return; } }
     auto b = g_bound.find(addr);
     if (b != g_bound.end()) {
+        {   /* breadcrumbs: the first call of each PSP system function goes straight to the log file (diag_now), so a log cut short by a
+             * crash that leaves no report (seen under Proton) still shows the last new thing the game asked for */
+            static std::set<uint32_t> seen;
+            if (seen.insert(addr).second) { extern void diag_now(const char *); extern uint64_t display_frames(void); char line[160];
+                snprintf(line, sizeof line, "[1a chamada] %s (quadro %llu)\n", g_imports[addr].name, (unsigned long long)display_frames()); diag_now(line); }
+        }
         static const bool trace = getenv("HLE_TRACE") != nullptr;
         if (trace) fprintf(stderr, "[hle] %s(%08x, %08x, %08x, %08x) ra=%08x\n", g_imports[addr].name, c->r[4], c->r[5], c->r[6], c->r[7], c->r[31]);
         static const char *wa = getenv("WATCH_ADDR");

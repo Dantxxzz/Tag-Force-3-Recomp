@@ -72,7 +72,6 @@ enum { NQ = 4, OPT_FPS = 5 };
 static const int kQuick[NQ] = {0, 1, 2, OPT_FPS};     /* opcoes repetidas na pagina Play: renderer, resolucao, modo de janela, FPS */
 static HWND g_sel[N_OPT], g_qsel[NQ]; static int g_cur[N_OPT];
 static std::wstring g_path;                 /* ISO escolhida */
-static std::wstring g_data;                 /* pasta jogo/ */
 static bool g_installed;                    /* jogo/ pronta */
 static std::vector<uint32_t> g_thumbnail; static int g_thumbnail_w, g_thumbnail_h;
 static int g_dpi = 96;
@@ -101,11 +100,15 @@ static const CheatOpt kCheat[N_CHEAT] = {
     {L"Card panel position", L"Corner of the screen where that panel is drawn.", 4, kCorner},
     {L"DP multiplier", L"Multiplies the DP you win in duels.", 10, kMult},
     {L"Unlock everything", L"F2 in game: unlock everything once. On: unlock each time a save loads.", 2, kOnOff},
-    {L"Fast-forward", L"Game speed when the game starts (the music keeps its pitch). In game: Cheats menu, or L + R + Left / Right.", 8, kMult},
+    {L"Fast-forward", L"Speed when the game starts. In game: R3 / the key left of 1 (any time), Cheats menu, or L + R + Left / Right.", 8, kMult},
     {L"Remove banlist", L"Allow up to three copies of any card, including forbidden cards.", 2, kOnOff},
     {L"Unlimited card copies", L"Allow any number of copies of owned cards in a deck. Also removes the banlist.", 2, kOnOff},
 };
 static HWND g_csel[N_CHEAT]; static int g_cc[N_CHEAT] = {1, 0, 1, 0, 0, 0, 0, 0};
+/* Tag Force 3 (the installed data folder is jogo_ULES01183): its cheats.cpp only loads fast-forward and the save states (F1 / F12); the other
+ * cheats patch Tag Force 1 code by address, so here they are greyed out and say so (player issue "Cheats are not working", GitHub #2). */
+static std::wstring g_data;                 /* pasta jogo/ (declared early for cheat_tf1_only) */
+static bool cheat_tf1_only(int i) { return (i >= 1 && i <= 4) || i >= 6 ? g_data.find(L"ULES01183") != std::wstring::npos : false; }
 std::wstring cheats_ini_path(void);   /* cheats.cpp */
 static bool cheat_read(const std::wstring &path) {
     FILE *f = _wfopen(path.c_str(), L"r"); if (!f) return false;
@@ -291,7 +294,7 @@ static void refresh() {
     EnableWindow(g_reset,!run && !busy);
     EnableWindow(g_play, !busy && !run && (g_installed || iso_ok())); EnableWindow(g_bpick, !busy && !run); EnableWindow(g_bmodall, !busy && !run);
     { bool any = false; for (auto &e : g_modlist) any |= e.enabled; SetWindowTextW(g_bmodall, any ? L"Disable all mods" : L"Enable all mods"); }
-    EnableWindow(g_bstop, run); for (int i = 0; i < N_CHEAT; i++) EnableWindow(g_csel[i], !run && (i == 0 || g_cc[0]));
+    EnableWindow(g_bstop, run); for (int i = 0; i < N_CHEAT; i++) EnableWindow(g_csel[i], !run && (i == 0 || g_cc[0]) && !cheat_tf1_only(i));
     for (int i = 0; i < N_OPT; i++) EnableWindow(g_sel[i], !run); for (int k = 0; k < NQ; k++) EnableWindow(g_qsel[k], !run);
     SetWindowTextW(g_play, run ? L"PLAYING..." : g_installed ? L"PLAY" : L"INSTALL AND PLAY"); SetWindowTextW(g_bpick, g_installed ? L"Reinstall from ISO..." : L"Select ISO...");
     apply_page();
@@ -708,9 +711,10 @@ static void paint(HWND h) {
         text(dc, g_fSub, C_DIM, RECT{cx, S(58), cx + cw, S(80)}, L"For fun and testing. Part of the recomp (not a mod). Saved in cheats.ini; changes apply on the next start.");
         for (int i = 0; i < N_CHEAT; i++) {
             int y = S(100) + i * S(56);
-            bool off = i > 0 && !g_cc[0];
+            const bool tf1 = cheat_tf1_only(i), off = (i > 0 && !g_cc[0]) || tf1;
+            const wchar_t *hint = tf1 ? L"Tag Force 1 only: not available in Tag Force 3 yet." : i == 0 && g_data.find(L"ULES01183") != std::wstring::npos ? L"Master switch. In Tag Force 3: fast-forward and save states (F1 save, F12 load)." : kCheat[i].hint;
             text(dc, g_fText, off ? dark::OFF_TXT : C_TXT, RECT{cx, y, cx + cw - S(300), y + S(24)}, kCheat[i].label);
-            text(dc, g_fSmall, off ? dark::OFF_TXT : C_DIM, RECT{cx, y + S(24), cx + cw - S(290), y + S(44)}, kCheat[i].hint, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+            text(dc, g_fSmall, off ? dark::OFF_TXT : C_DIM, RECT{cx, y + S(24), cx + cw - S(290), y + S(44)}, hint, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
             RECT l = {cx, y + S(50), cx + cw, y + S(51)}; HBRUSH b = CreateSolidBrush(C_LINE); FillRect(dc, &l, b); DeleteObject(b);
         }
 } else {
