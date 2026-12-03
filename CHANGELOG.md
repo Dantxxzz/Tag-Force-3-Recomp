@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.9] - 2026-12-03
+
 ### Added
 - RecompLauncher checks the player's copy: `recomplauncher.json` lists the verified Redump dump of the European disc (ULES-01183,
   1 792 999 424 bytes, CRC32 5D2DFF66), so a matching ISO gets the launcher's "verified" badge. Other copies still work.
