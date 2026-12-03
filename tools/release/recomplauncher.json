@@ -7,7 +7,10 @@
       "id": "game",
       "label": "Your disc image (.iso) of Yu-Gi-Oh! GX Tag Force 3, European release ULES-01183.",
       "formats": [{ "type": "file", "extensions": ["iso"] }],
-      "check": { "iso9660": "UMD_DATA.BIN" }
+      "check": { "iso9660": "UMD_DATA.BIN" },
+      "dumps": [
+        { "name": "Europe (ULES-01183)", "size": 1792999424, "crc32": "5d2dff66" }
+      ]
     }
   ],
   "prepare": {
