@@ -4,6 +4,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-02
+
+### Added
+- Crash "black box" for the Steam Deck crash on the language screen (GitHub issue #1). The 0.8.7 log showed the game dying right after
+  the first button press, before the first sound and without any crash report. Now these are written straight to the log file, even
+  when the process dies a moment later:
+  - fatal exceptions (access violation, stack overflow, illegal instruction...) with the game's last functions and registers;
+  - abort, std::terminate, pure virtual calls and invalid CRT parameters;
+  - how the game closed (window closed, normal exit, or the process ending);
+  - the first sounds the game starts;
+  - for 3 seconds after the first button press, the game functions running every 20 ms.
+
 ## [0.8.7] - 2026-12-01
 
 ### Fixed

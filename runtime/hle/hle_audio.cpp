@@ -141,7 +141,12 @@ HLE(__sceSasSetVolume) {   /* (core, voice, l, r, efeito_l, efeito_r) */
     if (SasVoice *v = sas_voice(ARG(1))) { v->lvol = (int)(int32_t)ARG(2); v->rvol = (int)(int32_t)ARG(3); }
     RET(0);
 }
-HLE(__sceSasSetKeyOn) { if (SasVoice *v = sas_voice(ARG(1))) sas_start(*v); RET(0); }
+HLE(__sceSasSetKeyOn) {
+    {   /* 0.8.8 breadcrumb: the first sounds started, straight into the log (a Steam Deck crash died before the first sound) */
+        static int n; if (n < 8) { n++; extern void diag_now(const char *); extern uint64_t display_frames(void); char l[96];
+            snprintf(l, sizeof l, "[sas] som iniciado na voz %d (quadro %llu)\n", (int)ARG(1), (unsigned long long)display_frames()); diag_now(l); }
+    }
+    if (SasVoice *v = sas_voice(ARG(1))) sas_start(*v); RET(0); }
 HLE(__sceSasSetKeyOff) { if (SasVoice *v = sas_voice(ARG(1))) if (v->on) v->release = true; RET(0); }
 HLE(__sceSasSetPause) {   /* (core, mascara, pausar) */
     for (int i = 0; i < 32; i++) if (ARG(1) & (1u << i)) g_sas[i].paused = ARG(2) != 0;

@@ -18,6 +18,10 @@
 #include <vector>
 #include <map>
 #include <algorithm>
+#include <exception>
+#include <signal.h>
+#include <stdlib.h>
+#include <string.h>
 
 static FILE *g_logf, *g_inputs;
 static HANDLE g_console = INVALID_HANDLE_VALUE;
@@ -50,9 +54,75 @@ void diag_flush(void) {
 void k_dump_threads(void);
 CPU *k_current_cpu(void);
 extern "C" { extern uint32_t g_trace[1024]; extern uint32_t g_trace_i; }
+
+/* Black box (0.8.8). On Steam Deck/Proton the game died right after the first button press, leaving no [CRASH] report and no further
+ * log line. Everything below writes with WriteFile on the log's OS handle: no CRT lock (a thread that died holding the FILE lock, or
+ * the loader lock during ExitProcess, would otherwise block the write), no stderr pipe. The CRT buffer is flushed after every line, so the
+ * OS file pointer is at the end of the file. */
+static void diag_raw(const char *s) {
+    if (!g_logf) return;
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(g_logf));
+    DWORD w; if (h != INVALID_HANDLE_VALUE) WriteFile(h, s, (DWORD)strlen(s), &w, nullptr);
+}
+static void bb_write(const char *why) {
+    static char b[2048];   /* static: may run on an exhausted stack (stack overflow) */
+    int n = snprintf(b, sizeof b, "\n[caixa-preta] %s (quadro %llu)\nultimas funcoes do jogo:", why, (unsigned long long)g_diag_frames);
+    const uint32_t ti = g_trace_i;
+    for (uint32_t i = 0; i < 32 && n < (int)sizeof b - 32; i++) n += snprintf(b + n, sizeof b - n, "%s %08x", (i % 16) ? "" : "\n   ", g_trace[(ti - 32 + i) & 1023]);
+    if (CPU *c = k_current_cpu())
+        for (int i = 1; i < 32 && n < (int)sizeof b - 32; i++) n += snprintf(b + n, sizeof b - n, "%s r%d=%08x", (i % 8) ? "" : "\n   ", i, c->r[i]);
+    if (n < (int)sizeof b - 2) { b[n++] = '\n'; b[n] = 0; }
+    diag_raw(b);
+}
+/* Last in the chain (First = 0): the GPU renderer's VRAM page-fault handler runs before it and swallows its own faults. Logs only; the
+ * normal crash handler (host.cpp) still runs if nobody handles the exception. */
+static LONG WINAPI bb_veh(EXCEPTION_POINTERS *ep) {
+    const DWORD code = ep->ExceptionRecord->ExceptionCode;
+    if (code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_STACK_OVERFLOW || code == EXCEPTION_ILLEGAL_INSTRUCTION ||
+        code == EXCEPTION_PRIV_INSTRUCTION || code == EXCEPTION_INT_DIVIDE_BY_ZERO || code == EXCEPTION_IN_PAGE_ERROR || code == 0xC0000409u) {
+        static volatile LONG count;
+        if (InterlockedIncrement(&count) <= 4) {
+            static char w[256];
+            snprintf(w, sizeof w, "excecao 0x%08lx no exe+0x%llx, endereco %p (thread %lu)", code,
+                     (unsigned long long)(ep->ContextRecord->Rip - (DWORD64)GetModuleHandleA(nullptr)),
+                     (void *)ep->ExceptionRecord->ExceptionInformation[1], GetCurrentThreadId());
+            bb_write(w);
+        }
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static void bb_sigabrt(int) { bb_write("abort (SIGABRT)"); }
+static void bb_terminate(void) { bb_write("std::terminate"); abort(); }
+static void bb_purecall(void) { bb_write("chamada de funcao virtual pura"); abort(); }
+static void bb_badparam(const wchar_t *, const wchar_t *, const wchar_t *, unsigned, uintptr_t) { bb_write("parametro invalido na CRT"); abort(); }
+/* DLL_PROCESS_DETACH reaches the exe's TLS callback on ExitProcess from any caller (ours, a driver, DXVK); a process killed with
+ * TerminateProcess never gets here, so its absence in a cut-short log also says something. */
+static void NTAPI bb_tls(PVOID, DWORD reason, PVOID) { if (reason == DLL_PROCESS_DETACH) diag_raw("[saida] processo terminando (ExitProcess)\n"); }
+extern "C" { __attribute__((section(".CRT$XLY"), used)) PIMAGE_TLS_CALLBACK tf_bb_tls_cb = bb_tls; }
+static void bb_install(void) {
+    AddVectoredExceptionHandler(0, bb_veh);
+    signal(SIGABRT, bb_sigabrt);
+    std::set_terminate(bb_terminate);
+    _set_purecall_handler(bb_purecall);
+    _set_invalid_parameter_handler(bb_badparam);
+}
+/* trail: set by the display at the first button press; for the next 3 s the watchdog writes the game's latest functions every 20 ms */
+volatile int g_diag_trail;
+
 static DWORD WINAPI watchdog_thread(void *) {
     uint64_t last = g_diag_frames; DWORD since = GetTickCount(), beat = GetTickCount(); bool reported = false;
+    uint32_t trail_last = 0;
     for (;;) {
+        if (g_diag_trail > 0) {
+            Sleep(20); g_diag_trail--;
+            const uint32_t ti = g_trace_i;
+            if (ti != trail_last) {
+                trail_last = ti; char t[256]; int n = snprintf(t, sizeof t, "[trilha] quadro %llu:", (unsigned long long)g_diag_frames);
+                for (uint32_t i = 0; i < 12; i++) n += snprintf(t + n, sizeof t - n, " %08x", g_trace[(ti - 12 + i) & 1023]);
+                snprintf(t + n, sizeof t - n, "\n"); diag_raw(t);
+            }
+            continue;
+        }
         Sleep(500);
         uint64_t f = g_diag_frames;
         if (GetTickCount() - beat >= 30000) {   /* pulse: a log from a player who says "it froze" shows whether the game kept running */
@@ -182,6 +252,7 @@ void diag_start_game(void) {
         std::filesystem::copy(L"ms0", g_dir + g_session + L"_ms0", std::filesystem::copy_options::recursive, ec);
     wchar_t cwd[MAX_PATH]; GetCurrentDirectoryW(MAX_PATH, cwd);
     fprintf(stderr, "[diag] pasta de trabalho (ms0/ fica aqui): %ls\n", cwd);
+    bb_install();
     CreateThread(nullptr, 0, watchdog_thread, nullptr, 0, nullptr);
     if (tf_lat_debug()) CreateThread(nullptr, 0, monitor_thread, nullptr, 0, nullptr);
 }

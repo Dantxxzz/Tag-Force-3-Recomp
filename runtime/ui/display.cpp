@@ -229,7 +229,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_SETCURSOR && g_cursor_hidden && LOWORD(l) == HTCLIENT) { SetCursor(nullptr); return TRUE; }
     if (m == WM_PAINT) { PAINTSTRUCT ps; HDC dc = BeginPaint(h, &ps); paint_frame(dc); EndPaint(h, &ps); return 0; }
     if (m == WM_PRINTCLIENT) { paint_frame((HDC)w); return 0; }
-    if (m == WM_CLOSE || m == WM_DESTROY) { quit_process(); }
+    if (m == WM_CLOSE || m == WM_DESTROY) { extern void diag_now(const char *); diag_now(m == WM_CLOSE ? "[saida] a janela recebeu WM_CLOSE\n" : "[saida] a janela recebeu WM_DESTROY\n"); quit_process(); }
     const bool novo = !(l & (1 << 30));   /* tecla recem-apertada, nao a repeticao automatica de quem a segura (segurar F11 alternava a tela cheia sem parar; F7/F8 criavam varias marcas) */
     if ((m == WM_KEYDOWN || m == WM_CHAR) && text_input_key(m, w)) return 0;   /* nome do jogador: a caixa e desenhada pelo jogo (text_input.cpp) */
     if (m == WM_KEYDOWN && hotkey_run((int)w, novo)) return 0;   /* teclas de funcao da janela: tabela kHotkeys */
@@ -547,7 +547,7 @@ void diag_flush(void);
 void texrepl_save_recent(void);
 /* toda saida passa por aqui (janela fechada, Esc, EXIT_FRAME, o jogo pedindo sceKernelExitGame): ExitProcess nao roda os atexit da CRT */
 void audio_out_shutdown(void);
-static void quit_process(void) { if (!g_cs_dll.empty()) { fprintf(stderr, "[cpuprof] fora do exe e do jogo:"); for (auto &kv : g_cs_dll) fprintf(stderr, " %s=%d", kv.first.c_str(), kv.second); fputc(10, stderr); } perf_report(true); profiler_dump(); seq_esperar_gravacao(); texrepl_save_recent(); audio_out_shutdown(); diag_flush(); ExitProcess(0); }
+static void quit_process(void) { { extern void diag_now(const char *); diag_now("[saida] fechando pelo caminho normal\n"); } if (!g_cs_dll.empty()) { fprintf(stderr, "[cpuprof] fora do exe e do jogo:"); for (auto &kv : g_cs_dll) fprintf(stderr, " %s=%d", kv.first.c_str(), kv.second); fputc(10, stderr); } perf_report(true); profiler_dump(); seq_esperar_gravacao(); texrepl_save_recent(); audio_out_shutdown(); diag_flush(); ExitProcess(0); }
 void display_quit(void) { quit_process(); }
 /* fonte 5x7 minima (digitos, '.', ' ', f p s m) para o overlay */
 static const uint8_t *glyph(char ch) {
@@ -756,6 +756,12 @@ void display_present(void) {
     { extern volatile uint64_t g_diag_frames; g_diag_frames = g_frames; }
     if (g_notify_until && g_frames >= g_notify_until) { g_notify_until = 0; SetWindowTextA(g_wnd, win_title()); }
     { static const char *ef = getenv("EXIT_FRAME"); if (ef && g_frames >= (uint64_t)atoll(ef)) quit_process(); }   /* testes: sai no quadro n */
+    {   /* test of the black box (diag.cpp): TF_BB_TEST=n starts the trail at frame n and causes an access violation 30 frames later */
+        static const char *bt = getenv("TF_BB_TEST");
+        if (bt) { const uint64_t n = (uint64_t)atoll(bt); extern volatile int g_diag_trail;
+            if (g_frames == n) g_diag_trail = 150;
+            if (g_frames == n + 30) *(volatile int *)(uintptr_t)8 = 0; }
+    }
     { static const bool f60 = getenv("TF_FPS60") != nullptr;   /* teste: motor do jogo em 60 FPS (g_fps_alvo em 08903908; 30 = limitador de 2 vblanks) */
       if (f60 && *(uint32_t *)mem_ptr(0x08903908) == 30) *(uint32_t *)mem_ptr(0x08903908) = 60; }
     QueryPerformanceCounter(&q2); QueryPerformanceFrequency(&qf);
@@ -1317,6 +1323,7 @@ static void latch_buttons(void) {   /* chamado a cada quadro */
     uint32_t b = read_keyboard();
     if (b != g_latched) {
         g_latched = b; diag_record_buttons(g_frames, b);
+        { extern volatile int g_diag_trail; static bool trail; if (!trail) { trail = true; g_diag_trail = 150; } }   /* 0.8.8: 3 s function trail after the first press (diag.cpp) */
         static int nlog; if (nlog < 40) { nlog++; fprintf(stderr, "[entrada] quadro %llu: botoes %X (teclado/mouse %X, controle %X)\n", (unsigned long long)g_frames, b, g_src_keys, g_src_pad); }
     }
 }
