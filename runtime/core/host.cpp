@@ -101,6 +101,18 @@ void host_module_add(const GenModule *m) {
     }
     fast_clear();
 }
+/* Crash report: which recompiled game function holds a native address (the JIT code has no symbols the OS knows about). The nearest
+ * function start at or below rip, among the loaded modules; read-only and allocation-free, so it can run inside an exception handler. */
+const char *host_native_where(uintptr_t rip, uint32_t *psp_fn, uintptr_t *off) {
+    const char *best_mod = nullptr; uintptr_t best = 0;
+    for (const GenModule *m : g_modules)
+        for (unsigned i = 0; i < m->nfns; i++) {
+            const uintptr_t f = (uintptr_t)m->fns[i].fn;
+            if (f && f <= rip && f > best) { best = f; best_mod = m->name; *psp_fn = m->fns[i].addr; }
+        }
+    if (!best_mod || rip - best > (1u << 20)) return nullptr;   /* more than 1 MB past the nearest start: not in the game's code */
+    *off = rip - best; return best_mod;
+}
 void host_module_remove(const GenModule *m) {
     g_modules.erase(std::remove(g_modules.begin(), g_modules.end(), m), g_modules.end());
     for (unsigned i = 0; i < m->nimps; i++) { g_imports.erase(m->imps[i].stub); g_bound.erase(m->imps[i].stub); }

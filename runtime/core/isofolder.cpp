@@ -163,6 +163,7 @@ int fold_read(uint32_t lba, uint32_t off, void *dst, uint32_t n) {
                 uint32_t rd = (uint32_t)std::min<uint64_t>(chunk, x.size - fo);
                 const size_t ei = (size_t)(&x - g_ext.data());
                 if (g_fc && ei < g_fc_ok.size() && __atomic_load_n(&g_fc_ok[ei], __ATOMIC_ACQUIRE)) { memcpy(d + done, g_fc + g_fc_off[ei] + fo, rd); done += chunk; continue; }
+                { static const int slow = getenv("TF_SLOW_IO_MS") ? atoi(getenv("TF_SLOW_IO_MS")) : 0; if (slow > 0) Sleep((DWORD)slow); }   /* test: a slow drive (HDD, SD card) */
                 HANDLE h = open_ext(ei);
                 if (!h) return -1;
                 LARGE_INTEGER li; li.QuadPart = (LONGLONG)fo; DWORD got = 0;

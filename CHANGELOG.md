@@ -4,11 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.10] - 2026-12-08
+
 ### Fixed
+- Text glyphs: when Windows (or Wine) could not give a character from the font, its advance was read from uninitialized memory, and the
+  game placed the next character by that value. It now falls back to half a cell.
 - Lag in duels (for example while the life points count down) with the Vulkan renderer, seen on an AMD Radeon RX 7600: some screens
   rewrite the same textures every frame, and every new texture allocated its own GPU memory, about 70 allocations and up to 30 ms
   per frame. Textures that are no longer used now wait in a pool and a new texture of the same size reuses one, with no new
   allocation (in a 30 000-frame test, 6 of every 10 textures came from the pool).
+
+### Added
+- The crash black box now names the game function that crashed (the recompiled code has no symbols of its own), the PSP address it
+  read or wrote, and the game's text table that the language screen crash goes through (GitHub issues #1, #3 and #4: the 0.8.8
+  black box showed the game dying in its text drawing code right after the first button press on the language screen).
 
 ## [0.8.9] - 2026-12-03
 

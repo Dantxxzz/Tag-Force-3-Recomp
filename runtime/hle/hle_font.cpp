@@ -44,9 +44,11 @@ static Glyph &glyph(uint32_t code) {
     auto it = g_cache.find(code); if (it != g_cache.end()) return it->second;
     init_gdi(); Glyph &g = g_cache[code];
     SelectObject(g_dc, code >= kCjkFirstCode ? g_cjk : g_latin);
-    GLYPHMETRICS gm; MAT2 m = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
+    /* gm zeroed: when GetGlyphOutlineW fails (a character the PC's font can't give, more likely with a substitute font under Wine) it
+     * leaves gm untouched, and the advance used to be whatever was on the stack. The game places the next glyph by that advance. */
+    GLYPHMETRICS gm = {}; MAT2 m = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
     DWORD sz = GetGlyphOutlineW(g_dc, code, GGO_GRAY8_BITMAP, &gm, 0, nullptr, &m);
-    g.adv = gm.gmCellIncX ? gm.gmCellIncX : CELL / 2;
+    g.adv = (sz != GDI_ERROR && gm.gmCellIncX > 0 && gm.gmCellIncX <= 64) ? gm.gmCellIncX : CELL / 2;
     if (sz == GDI_ERROR || sz == 0) return g;
     std::vector<uint8_t> raw(sz);
     if (GetGlyphOutlineW(g_dc, code, GGO_GRAY8_BITMAP, &gm, sz, raw.data(), &m) == GDI_ERROR) return g;
@@ -75,7 +77,7 @@ bool font_hd_glyph(uint32_t code, int *w, int *h, int *top, std::vector<uint8_t>
         g_cjk_hd = CreateFontW(-px * HDS, 0, 0, 0, wt, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"MS Gothic");
     }
     HFONT old = (HFONT)SelectObject(g_dc, code >= kCjkFirstCode ? g_cjk_hd : g_latin_hd);
-    GLYPHMETRICS gm; MAT2 m = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
+    GLYPHMETRICS gm = {}; MAT2 m = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
     DWORD sz = GetGlyphOutlineW(g_dc, code, GGO_GRAY8_BITMAP, &gm, 0, nullptr, &m);
     bool ok = false;
     if (sz != GDI_ERROR && sz != 0) {

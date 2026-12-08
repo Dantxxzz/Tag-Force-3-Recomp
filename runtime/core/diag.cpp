@@ -82,11 +82,25 @@ static LONG WINAPI bb_veh(EXCEPTION_POINTERS *ep) {
         code == EXCEPTION_PRIV_INSTRUCTION || code == EXCEPTION_INT_DIVIDE_BY_ZERO || code == EXCEPTION_IN_PAGE_ERROR || code == 0xC0000409u) {
         static volatile LONG count;
         if (InterlockedIncrement(&count) <= 4) {
-            static char w[256];
-            snprintf(w, sizeof w, "excecao 0x%08lx no exe+0x%llx, endereco %p (thread %lu)", code,
-                     (unsigned long long)(ep->ContextRecord->Rip - (DWORD64)GetModuleHandleA(nullptr)),
-                     (void *)ep->ExceptionRecord->ExceptionInformation[1], GetCurrentThreadId());
-            bb_write(w);
+            static char w[640];
+            const uintptr_t rip = (uintptr_t)ep->ContextRecord->Rip, fa = (uintptr_t)ep->ExceptionRecord->ExceptionInformation[1];
+            int n = snprintf(w, sizeof w, "excecao 0x%08lx no exe+0x%llx, endereco %p, %s (thread %lu)", code,
+                             (unsigned long long)(rip - (DWORD64)GetModuleHandleA(nullptr)), (void *)fa,
+                             ep->ExceptionRecord->ExceptionInformation[0] == 1 ? "escrita" : ep->ExceptionRecord->ExceptionInformation[0] == 8 ? "execucao" : "leitura",
+                             GetCurrentThreadId());
+            /* 0.8.10: where in the game it happened. The JIT code has no symbols, so name the recompiled function that holds rip, and
+             * turn the faulting address back into a PSP address when it falls in the emulated memory (1 GiB reserved at g_mem). */
+            extern const char *host_native_where(uintptr_t, uint32_t *, uintptr_t *); extern uint8_t *g_mem;
+            uint32_t fn = 0; uintptr_t off = 0;
+            if (const char *mod = host_native_where(rip, &fn, &off)) n += snprintf(w + n, sizeof w - n, "\n    na funcao do jogo %08x (%s) +0x%llx", fn, mod, (unsigned long long)off);
+            else n += snprintf(w + n, sizeof w - n, "\n    fora do codigo do jogo");
+            if (g_mem && fa >= (uintptr_t)g_mem && fa < (uintptr_t)g_mem + 0x40000000u)
+                n += snprintf(w + n, sizeof w - n, "; endereco PSP 0x%08llx", (unsigned long long)(fa - (uintptr_t)g_mem));
+            if (g_mem) {   /* the text drawing tables of the language screen crash (issues #1, #3, #4): 0x08dd3000.. */
+                const uint32_t *t = (const uint32_t *)(g_mem + 0x08dd3000u);
+                n += snprintf(w + n, sizeof w - n, "\n    tabela 08dd3000: %08x %08x %08x %08x %08x %08x", t[0], t[1], t[2], t[3], t[4], t[5]);
+            }
+            (void)n; bb_write(w);
         }
     }
     return EXCEPTION_CONTINUE_SEARCH;

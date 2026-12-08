@@ -761,6 +761,10 @@ void display_present(void) {
         if (bt) { const uint64_t n = (uint64_t)atoll(bt); extern volatile int g_diag_trail;
             if (g_frames == n) g_diag_trail = 150;
             if (g_frames == n + 30) *(volatile int *)(uintptr_t)8 = 0; }
+        /* TF_BB_CORRUPT=n: at frame n, points the game's text table (08dd3004) outside the PSP RAM, so the next text drawn crashes inside
+         * the game's own code, like the language screen crash (issues #1, #3, #4) */
+        static const char *bc = getenv("TF_BB_CORRUPT");
+        if (bc && g_frames == (uint64_t)atoll(bc)) { extern uint8_t *g_mem; *(uint32_t *)(g_mem + 0x08dd3004u) = 0x07bd5f00u; }
     }
     { static const bool f60 = getenv("TF_FPS60") != nullptr;   /* teste: motor do jogo em 60 FPS (g_fps_alvo em 08903908; 30 = limitador de 2 vblanks) */
       if (f60 && *(uint32_t *)mem_ptr(0x08903908) == 30) *(uint32_t *)mem_ptr(0x08903908) = 60; }
