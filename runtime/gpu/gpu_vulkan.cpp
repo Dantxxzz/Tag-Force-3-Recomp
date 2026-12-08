@@ -99,7 +99,7 @@ static bool make_buf(Buf &o, size_t size, VkBufferUsageFlags usage, VkMemoryProp
 }
 static void free_buf(Buf &o) { if (o.b) vkDestroyBuffer(g_dev, o.b, nullptr); free_mem(o.m); o = Buf(); }
 
-struct Img { VkImage i; VkDeviceMemory m; VkImageView v; VkImageLayout layout; int w, h; VkFormat fmt; };
+struct Img { VkImage i; VkDeviceMemory m; VkImageView v; VkImageLayout layout; int w, h; VkFormat fmt; int levels; VkImageUsageFlags usage; };
 static bool make_img(Img &o, int w, int h, VkFormat fmt, VkImageUsageFlags usage, VkImageAspectFlags aspect, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT, int levels = 1) {
     VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; ii.imageType = VK_IMAGE_TYPE_2D; ii.format = fmt; ii.extent = {(uint32_t)w, (uint32_t)h, 1};
     ii.mipLevels = (uint32_t)levels; ii.arrayLayers = 1; ii.samples = samples; ii.tiling = VK_IMAGE_TILING_OPTIMAL; ii.usage = usage;
@@ -111,7 +111,7 @@ static bool make_img(Img &o, int w, int h, VkFormat fmt, VkImageUsageFlags usage
     VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image = o.i; vi.viewType = VK_IMAGE_VIEW_TYPE_2D; vi.format = fmt;
     vi.subresourceRange = {aspect, 0, (uint32_t)levels, 0, 1};
     CHK(vkCreateImageView(g_dev, &vi, nullptr, &o.v));
-    o.layout = VK_IMAGE_LAYOUT_UNDEFINED; o.w = w; o.h = h; o.fmt = fmt; return true;
+    o.layout = VK_IMAGE_LAYOUT_UNDEFINED; o.w = w; o.h = h; o.fmt = fmt; o.levels = levels; o.usage = usage; return true;
 }
 static void free_img(Img &o) { if (o.v) vkDestroyImageView(g_dev, o.v, nullptr); if (o.i) vkDestroyImage(g_dev, o.i, nullptr); free_mem(o.m); o = Img(); }
 
@@ -187,10 +187,47 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageAspectFlags asp, VkI
 }
 static const VkPipelineStageFlags2 ST_FS = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, ST_COL = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
     ST_TR = VK_PIPELINE_STAGE_2_TRANSFER_BIT, ST_DEP = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
-static void free_dead_upto(uint64_t done) {   /* libera os recursos cujos comandos ja terminaram (tag <= done) */
+/* Recycle pool for game textures (0.8.10). Some screens (the life point count in a duel, for one) rewrite the same textures every frame,
+ * so ~70 textures died and were created again per frame; each new one cost a vkAllocateMemory, and on an RX 7600 that summed to ~30 ms
+ * a frame (player log 20261206_211605: "texturas criadas na GPU: 71, 1 MB, 29.7 ms = memoria 29.2"). A dead texture whose commands
+ * are done now waits here with its memory, view and descriptor set, and a new texture of the same size, format, levels and usage takes
+ * it over: no allocation. Capped by count and bytes; the oldest go first. */
+struct PoolImg { Img img; VkDescriptorSet set; size_t bytes; };
+static std::vector<PoolImg> g_imgPool; static size_t g_poolBytes; static uint64_t g_poolHits, g_poolMiss;
+static const size_t kPoolMaxBytes = 96u << 20, kPoolMaxCount = 512;
+static void pool_drop_oldest(void) {
+    PoolImg &p = g_imgPool.front(); if (p.set) vkFreeDescriptorSets(g_dev, g_dpool, 1, &p.set); g_poolBytes -= p.bytes; free_img(p.img);
+    g_imgPool.erase(g_imgPool.begin());
+}
+static void pool_clear(void) { while (!g_imgPool.empty()) pool_drop_oldest(); }
+static bool pool_take(int w, int h, VkFormat fmt, int levels, VkImageUsageFlags usage, Img &img, VkDescriptorSet &set) {
+    for (size_t i = g_imgPool.size(); i-- > 0;) {   /* newest first */
+        const Img &c = g_imgPool[i].img;
+        if (c.w == w && c.h == h && c.fmt == fmt && c.levels == levels && c.usage == usage) {
+            img = c; img.layout = VK_IMAGE_LAYOUT_UNDEFINED;   /* old contents are discarded: the upload starts from UNDEFINED */
+            g_poolHits++; set = g_imgPool[i].set; g_poolBytes -= g_imgPool[i].bytes; g_imgPool.erase(g_imgPool.begin() + (ptrdiff_t)i); return true;
+        }
+    }
+    g_poolMiss++;
+    if ((g_poolHits + g_poolMiss) % [] { static const uint64_t e = getenv("TF_POOL_EVERY") ? strtoull(getenv("TF_POOL_EVERY"), nullptr, 10) : 5000; return e ? e : 5000; }() == 0) fprintf(stderr, "[vulkan] texturas: %llu reaproveitadas, %llu criadas do zero\n", (unsigned long long)g_poolHits, (unsigned long long)g_poolMiss);
+    return false;
+}
+static void free_dead_upto(uint64_t done, bool final = false) {   /* final: shutting the renderer down (the pool goes too). libera os recursos cujos comandos ja terminaram (tag <= done) */
     for (size_t i = 0; i < g_dead.size();) {
-        if (g_dead[i].tag <= done) { if (g_dead[i].set) vkFreeDescriptorSets(g_dev, g_dpool, 1, &g_dead[i].set); free_img(g_dead[i].img); g_dead[i] = g_dead.back(); g_dead.pop_back(); }
+        if (g_dead[i].tag <= done) {
+            Dead &d = g_dead[i];
+            if (!final && d.set && d.img.i && d.img.fmt == VK_FORMAT_R8G8B8A8_UNORM) {   /* a game texture: keep it for reuse */
+                const size_t bytes = (size_t)d.img.w * d.img.h * 4 * (d.img.levels > 1 ? 4 : 3) / 3;
+                g_imgPool.push_back({d.img, d.set, bytes}); g_poolBytes += bytes;
+                while (!g_imgPool.empty() && (g_imgPool.size() > kPoolMaxCount || g_poolBytes > kPoolMaxBytes)) pool_drop_oldest();
+            } else { if (d.set) vkFreeDescriptorSets(g_dev, g_dpool, 1, &d.set); free_img(d.img); }
+            g_dead[i] = g_dead.back(); g_dead.pop_back();
+        }
         else i++;
+    }
+    if (final) {
+        if (g_poolHits + g_poolMiss) fprintf(stderr, "[vulkan] texturas: %llu reaproveitadas, %llu criadas do zero\n", (unsigned long long)g_poolHits, (unsigned long long)g_poolMiss);
+        pool_clear();
     }
 }
 /* estado de cache do command buffer atual */
@@ -483,8 +520,12 @@ static uint32_t vk_tex_create(int w, int h, const uint32_t *px, bool mips) {
     if (!g_dev || g_allocs > 3000) return 0;
     int levels = 1; if (mips) { int m = std::max(w, h); while (m > 1) { m >>= 1; levels++; } }
     const double ta = gpu_now_us();
-    TexRec t = {}; if (!make_img(t.img, w, h, VK_FORMAT_R8G8B8A8_UNORM, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (levels > 1 ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0), VK_IMAGE_ASPECT_COLOR_BIT, VK_SAMPLE_COUNT_1_BIT, levels)) { free_img(t.img); return 0; }
-    t.set = alloc_set(g_lay1); if (!t.set) { free_img(t.img); return 0; }
+    const VkImageUsageFlags usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | (levels > 1 ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0);
+    TexRec t = {};
+    if (!pool_take(w, h, VK_FORMAT_R8G8B8A8_UNORM, levels, usage, t.img, t.set)) {
+        if (!make_img(t.img, w, h, VK_FORMAT_R8G8B8A8_UNORM, usage, VK_IMAGE_ASPECT_COLOR_BIT, VK_SAMPLE_COUNT_1_BIT, levels)) { free_img(t.img); return 0; }
+        t.set = alloc_set(g_lay1); if (!t.set) { free_img(t.img); return 0; }
+    }
     const double tc = gpu_now_us(); g_gpu_us[7] += tc - ta;
     struct CopyT { double t0; ~CopyT() { g_gpu_us[6] += gpu_now_us() - t0; } } copy_t{tc};
     VkCommandBuffer up = upbuf();
@@ -1007,7 +1048,7 @@ static void destroy_all(void) {
     for (int i = 0; i < kMaxFb; i++) if (g_fb[i].used) { FbRec &f = g_fb[i]; free_img(f.col); free_img(f.dep); free_img(f.mc); f = FbRec(); }
     g_msaa = VK_SAMPLE_COUNT_1_BIT;
     for (auto &t : g_tex) if (t.used) free_img(t.img); g_tex.assign(1, TexRec()); g_texFree.clear();
-    free_dead_upto(~0ull);
+    free_dead_upto(~0ull, true);
     free_img(g_natC); free_img(g_natZ); free_img(g_downT); free_img(g_ovT); free_img(g_pixT); g_pixSet = VK_NULL_HANDLE; free_img(g_dummy); free_buf(g_rb);
     ring_free_all();
     for (auto &kv : g_pipes) vkDestroyPipeline(g_dev, kv.second, nullptr); g_pipes.clear();

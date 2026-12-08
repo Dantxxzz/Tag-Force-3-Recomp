@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+- Lag in duels (for example while the life points count down) with the Vulkan renderer, seen on an AMD Radeon RX 7600: some screens
+  rewrite the same textures every frame, and every new texture allocated its own GPU memory, about 70 allocations and up to 30 ms
+  per frame. Textures that are no longer used now wait in a pool and a new texture of the same size reuses one, with no new
+  allocation (in a 30 000-frame test, 6 of every 10 textures came from the pool).
+
 ## [0.8.9] - 2026-12-03
 
 ### Added
