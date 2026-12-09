@@ -22,6 +22,12 @@ def rows():
 JOGO = os.environ.get("TF_JOGO") or os.path.join(ROOT, "gen", "jogo_" + VER if VER else "jogo")   # installed data (TagForceRecomp.exe --install or tools/game/extrair_jogo.py): preferred source of the modules
 ISO_DE = {}   # modulo -> caminho dentro do disco (modules.tsv)
 def src_path(n, iso=''):
+    if (iso or ISO_DE.get(n, '')).upper() == 'SYSDIR/BOOT.BIN':   # fan patches (ex.: traducao PT-BR) trocam o EBOOT por um ELF sem criptografia: o console roda o EBOOT
+        eb = os.path.join(JOGO, 'PSP_GAME', 'SYSDIR', 'EBOOT.BIN')
+        try:
+            with open(eb, 'rb') as f:
+                if f.read(4) == b'\x7fELF': return eb
+        except OSError: pass
     cand = os.path.join(JOGO, 'PSP_GAME', *(iso or ISO_DE.get(n, '')).split('/'))
     if (iso or ISO_DE.get(n)) and os.path.isfile(cand): return cand
     return os.path.join(M, 'modulos', 'BOOT.BIN') if n == 'BOOT' else os.path.join(M, 'modulos', 'gmodule', n + '.prx')   # copia antiga (ferramentas do Ghidra)

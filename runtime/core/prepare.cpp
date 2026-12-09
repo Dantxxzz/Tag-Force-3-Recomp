@@ -9,6 +9,8 @@
 #include <windows.h>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <wctype.h>
 
 static std::wstring compact_id(const std::string &id) { std::wstring w; for (char c : id) if (c != '-') w += (wchar_t)c; return w; }
 static bool is_eu(const std::string &id) { return id.empty() || id == "ULES-00600"; }
@@ -22,11 +24,36 @@ static bool file_exists(const std::wstring &p) { DWORD a = GetFileAttributesW(p.
 
 std::wstring code_dir(const std::string &id) { return exe_dir() + L"gen\\" + (is_eu(id) ? L"" : compact_id(id) + L"\\"); }
 
-/* the stamp ties the generated code to the translator that wrote it (tools/translator_version.txt) and to the game version */
-static std::string stamp_want(const std::string &id) { return read_text(exe_dir() + L"tools\\translator_version.txt") + "|" + (id.empty() ? "ULES-00600" : id); }
-bool code_ready(const std::string &id) {
+/* Fingerprint of the installed code modules (the boot module the translator reads + USRDIR/gmodule/*.prx). Fan patches (e.g. the PT-BR
+ * translation) change them on a disc with the same game id, and code translated from another disc crashes on their data. The stock disc
+ * keeps the old stamp (no retranslation after an update); any other disc gets the fingerprint in the stamp, so a reinstall retranslates. */
+static void fnv(uint64_t &h, const void *p, size_t n) { const uint8_t *b = (const uint8_t *)p; for (size_t i = 0; i < n; i++) { h ^= b[i]; h *= 1099511628211ull; } }
+static bool fnv_file(uint64_t &h, const std::wstring &path) {
+    FILE *f = _wfopen(path.c_str(), L"rb"); if (!f) return false;
+    std::vector<uint8_t> b(1 << 16); size_t n; while ((n = fread(b.data(), 1, b.size(), f)) > 0) fnv(h, b.data(), n); fclose(f); return true;
+}
+static std::string modules_fp(const std::string &id, const std::wstring &data) {
+    if (id != "ULES-01183" || data.empty()) return "";
+    std::wstring root = data; if (root.back() != L'\\' && root.back() != L'/') root += L'\\'; root += L"PSP_GAME\\";
+    uint64_t h = 14695981039346656037ull;
+    std::wstring boot = root + L"SYSDIR\\EBOOT.BIN";
+    { FILE *f = _wfopen(boot.c_str(), L"rb"); char m[4] = {}; if (f) { fread(m, 1, 4, f); fclose(f); } if (memcmp(m, "\x7f" "ELF", 4)) boot = root + L"SYSDIR\\BOOT.BIN"; }
+    if (!fnv_file(h, boot)) return "";
+    std::vector<std::wstring> prx; WIN32_FIND_DATAW fd; HANDLE fh = FindFirstFileW((root + L"USRDIR\\gmodule\\*.prx").c_str(), &fd);
+    if (fh != INVALID_HANDLE_VALUE) { do { std::wstring n = fd.cFileName; for (auto &c : n) c = towlower(c); prx.push_back(n); } while (FindNextFileW(fh, &fd)); FindClose(fh); }
+    std::sort(prx.begin(), prx.end());
+    for (auto &n : prx) { fnv(h, n.data(), n.size() * sizeof(wchar_t)); fnv_file(h, root + L"USRDIR\\gmodule\\" + n); }
+    char s[24]; snprintf(s, sizeof s, "%016llx", (unsigned long long)h);
+    static const char *stock = "8476d3a6c81102c9";   /* ULES-01183 original (Redump 5d2dff66) */
+    if (!strcmp(s, stock)) return "";
+    fprintf(stderr, "[prepare] modulos de codigo diferentes do disco original (%s): disco modificado, ex.: traducao de fas\n", s);
+    return std::string("|mod ") + s;
+}
+/* the stamp ties the generated code to the translator that wrote it (tools/translator_version.txt), to the game version and to modified code modules */
+static std::string stamp_want(const std::string &id, const std::wstring &data) { return read_text(exe_dir() + L"tools\\translator_version.txt") + "|" + (id.empty() ? "ULES-00600" : id) + modules_fp(id, data); }
+bool code_ready(const std::string &id, const std::wstring &data) {
     std::wstring d = code_dir(id);
-    return file_exists(d + L"modulos.tsv") && read_text(d + L"translated.stamp") == stamp_want(id);
+    return file_exists(d + L"modulos.tsv") && read_text(d + L"translated.stamp") == stamp_want(id, data);
 }
 
 bool code_prepare(const std::string &id, const std::wstring &data, void (*cb)(double, const wchar_t *, void *), void *ctx, std::wstring *err) {
@@ -74,7 +101,7 @@ bool code_prepare(const std::string &id, const std::wstring &data, void (*cb)(do
     WaitForSingleObjectEx(pi.hProcess, INFINITE, FALSE);
     DWORD rc = 1; GetExitCodeProcess(pi.hProcess, &rc); CloseHandle(pi.hProcess); CloseHandle(pi.hThread);
     if (rc != 0 || !file_exists(code_dir(id) + L"modulos.tsv")) return fail(L"The translator failed" + (tail.empty() ? std::wstring() : L": " + to_wide(tail)) + L" (see the log in logs\\).");
-    std::string st = stamp_want(id); FILE *f = _wfopen((code_dir(id) + L"translated.stamp").c_str(), L"wb"); if (f) { fwrite(st.data(), 1, st.size(), f); fclose(f); }
+    std::string st = stamp_want(id, data); FILE *f = _wfopen((code_dir(id) + L"translated.stamp").c_str(), L"wb"); if (f) { fwrite(st.data(), 1, st.size(), f); fclose(f); }
     if (cb) cb(1.0, L"Done", ctx);
     return true;
 }

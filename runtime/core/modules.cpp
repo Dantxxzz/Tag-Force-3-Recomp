@@ -2,6 +2,7 @@
  * O codigo de cada modulo ja foi recompilado (gen/<nome>.c) para uma base fixa; aqui so montamos a imagem. */
 #include "hle.h"
 #include <stdio.h>
+#include <string.h>
 #include <string>
 #include <vector>
 #include <map>
@@ -141,6 +142,13 @@ uint32_t module_load(const char *path_in, bool *ok) {
     if (!g) { fprintf(stderr, "[modulo] '%s' nao foi recompilado (tools/translator/modules.tsv)\n", path_in); return 0x80020139u; }
     uint32_t lba, size; bool isdir;
     if (iso_find("PSP_GAME/" + std::string(g->iso_path), &lba, &size, &isdir) != 0) { fprintf(stderr, "[modulo] %s ausente no ISO\n", g->iso_path); return 0x80010002u; }
+    if (!_stricmp(g->iso_path, "SYSDIR/BOOT.BIN")) {   /* fan patches (ex.: traducao PT-BR) trocam o EBOOT por um ELF sem criptografia; o console roda o EBOOT (o tradutor tambem usa ele) */
+        uint32_t el, es; bool ed; uint8_t mg[4] = {};
+        if (iso_find("PSP_GAME/SYSDIR/EBOOT.BIN", &el, &es, &ed) == 0 && es >= 4) {
+            iso_read(el, 0, mg, 4);
+            if (!memcmp(mg, "\x7f" "ELF", 4)) { fprintf(stderr, "[modulo] EBOOT.BIN sem criptografia (disco modificado, ex.: traducao de fas): usando ele no lugar do BOOT.BIN\n"); lba = el; size = es; }
+        }
+    }
     std::vector<uint8_t> file(size); iso_read(lba, 0, file.data(), size);
     pctext_apply(lba, 0, file.data(), size);   /* textos de "Memory Stick" do BOOT -> textos de PC */
     std::vector<uint8_t> img; uint32_t modinfo = 0;

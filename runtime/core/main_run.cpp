@@ -51,7 +51,7 @@ static int prepare_for_launcher(const std::wstring &iso) {
     } else if (!have) return fail(L"The game is not installed yet: pick your Tag Force 3 ISO (ULES-01183) on the setup screen.");
     const std::string inst = game_id_dir(dest);
     if (inst.empty()) return fail(L"The installed game folder is incomplete: pick your ISO again on the setup screen.");
-    if (code_ready(inst)) { prep_line(1, L"Already built"); diag_flush(); return 0; }
+    if (code_ready(inst, dest)) { prep_line(1, L"Already built"); diag_flush(); return 0; }
     PrepStep s{0.3, 0.7}; std::wstring err;
     prep_line(0.3, L"Translating the game's code (about 2 minutes, only once)");
     if (!code_prepare(inst, dest, prep_progress, &s, &err)) return fail((L"Could not translate the game's code: " + err).c_str());
@@ -133,7 +133,7 @@ started:
         std::string id = game_id_dir(data);
         if (id.empty() || !iso_open_folder(data.c_str())) { tf_msgbox(nullptr, L"The game is not installed yet. Start the program without arguments and pick your ISO.", L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; }
         game_id_set_built(id);
-        if (!code_ready(id)) { std::wstring err; if (!code_prepare(id, data, [](double, const wchar_t *m, void *) { fprintf(stderr, "[prepare] %ls\n", m); }, nullptr, &err)) { tf_msgbox(nullptr, err.c_str(), L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; } }
+        if (!code_ready(id, data)) { std::wstring err; if (!code_prepare(id, data, [](double, const wchar_t *m, void *) { fprintf(stderr, "[prepare] %ls\n", m); }, nullptr, &err)) { tf_msgbox(nullptr, err.c_str(), L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; } }
     }
     if (!acquire_save_lock()) { diag_flush(); return 1; }
     diag_start_game();

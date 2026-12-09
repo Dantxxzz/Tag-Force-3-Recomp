@@ -14,7 +14,7 @@ typedef struct {
 } GenModule;
 bool jit_init(void);   /* compiles (or loads from gen/jitcache/) the translated gen/ *.c modules in memory with TinyCC (jit.cpp) */
 std::wstring code_dir(const std::string &id);   /* where the translated C code of this game version lives (prepare.cpp) */
-bool code_ready(const std::string &id);
+bool code_ready(const std::string &id, const std::wstring &data = std::wstring());   /* data: pasta instalada (modulos modificados por patch pedem nova traducao) */
 bool code_prepare(const std::string &id, const std::wstring &data, void (*cb)(double, const wchar_t *, void *), void *ctx, std::wstring *err);
 const GenModule *gen_modules(unsigned *n);   /* the modules jit_init compiled */
 

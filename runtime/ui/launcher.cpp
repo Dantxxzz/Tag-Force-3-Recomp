@@ -782,7 +782,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_PICK: if (pick(h)) { { std::lock_guard<std::mutex> lk(g_mu); g_err.clear(); } if (g_installed && iso_ok()) { if (tf_msgbox(h, L"Rebuild the jogo/ folder from this ISO? The files currently in the folder will be replaced.", L"Reinstall", MB_YESNO | MB_ICONQUESTION) == IDYES) start_install(); } refresh(); } return 0;
         case ID_PLAY:
             if (game_running()) return 0;
-            if (g_installed) { if (!code_ready(game_id_dir(g_data))) start_install(false); else { launch_game(); refresh(); } }
+            if (g_installed) { if (!code_ready(game_id_dir(g_data), g_data)) start_install(false); else { launch_game(); refresh(); } }
             else if (iso_ok()) { show_page(PG_GAME); start_install(); }
             return 0;
         case ID_STOP:

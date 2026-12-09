@@ -4,6 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.11] - 2026-12-08
+
+### Fixed
+- Crash on the first button press on the language screen with a fan-translated copy of the disc (likely the cause of GitHub issues
+  #1, #3 and #4). Fan patches such as the PT-BR translation keep the original `BOOT.BIN` but replace `EBOOT.BIN` with an unencrypted
+  copy whose data goes with the translated text. The recomp read `BOOT.BIN`, so the game looked up the new text in the old tables and
+  crashed. When `EBOOT.BIN` is unencrypted, the game and the code translator now use it, as a PSP does.
+- The translated game code is now tied to the code modules of the installed disc. Installing a modified disc (or going back to the
+  original) translates the code again once, instead of running code translated from the other disc.
+
+### Added
+- `docs/FAN_TRANSLATIONS.md`: how to play with the Brazilian Portuguese fan translation by Juninfs (optional, the player's choice;
+  the patch is not included). Tested from the title screen to the name entry.
+
 ## [0.8.10] - 2026-12-08
 
 ### Fixed
