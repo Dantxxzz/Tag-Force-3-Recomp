@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.12] - 2026-12-14
+
 ### Fixed
 - Mods page in the launcher: behavior mods made for another version of the game are greyed out and say so ("Tag Force 1 only: not
   available in Tag Force 3 yet"), and cannot be switched on. The game already skipped them, so with Tag Force 3 the mods of the Mods
