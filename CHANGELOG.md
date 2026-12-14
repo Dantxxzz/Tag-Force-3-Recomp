@@ -4,6 +4,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+- Mods page in the launcher: behavior mods made for another version of the game are greyed out and say so ("Tag Force 1 only: not
+  available in Tag Force 3 yet"), and cannot be switched on. The game already skipped them, so with Tag Force 3 the mods of the Mods
+  zip (all made for Tag Force 1) looked switched on but did nothing. The launcher reads the game versions a `plugin.dll` declares
+  (`tfmod_game_ids`) straight from the file, without running it.
+- Textures: the Enhanced Textures package exists only for Tag Force 1. With Tag Force 3 the Textures and Card style options are greyed
+  out in the launcher, the in-game Graphics screen stays on Original and explains why, and F5 shows a message instead of switching to
+  nothing (a player could not get Enhanced textures to work).
+- The Mods zip's INSTALL.txt says at the top that its mods are for Tag Force 1 only.
+
 ## [0.8.11] - 2026-12-08
 
 ### Fixed

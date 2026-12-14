@@ -180,6 +180,8 @@ def main():
             f.write('Mod switched off in the Mods menu. Delete this file (or use the menu) to switch it on.\n')
     open(os.path.join(mods_pkg, 'INSTALL.txt'), 'w').write(
         'Tag Force 3 Recomp - behavior mods - %s\r\n\r\n'
+        'THESE MODS ARE FOR TAG FORCE 1 (ULES-00600) ONLY. They hook Tag Force 1 code by address, so the game does not load them in\r\n'
+        'Tag Force 3; the Mods page shows them greyed out there. Nothing for Tag Force 3 is in this zip yet.\r\n\r\n'
         '1. Copy the "mods" folder of this zip into your TagForce3Recomp folder (next to TagForce3Recomp.exe); merge if it already exists.\r\n'
         '2. Run TagForce3Recomp.exe and open the Mods page: every mod here starts switched OFF; turn on the ones you want (applies on restart).\r\n\r\n'
         'Each mod folder has a README.md. Do not combine mods that hook the same game function (Card Randomizer, Player/Opponent Deck\r\n'

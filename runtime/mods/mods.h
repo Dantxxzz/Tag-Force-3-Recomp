@@ -14,7 +14,9 @@ bool mods_size(uint32_t lba, uint64_t *size);   /* tamanho do arquivo do mod (ge
 void mods_patch_raw(uint32_t lba, uint8_t *buf, uint32_t nsectors);
 
 /* API do lancador (sem mods_init): trabalha direto em <root> (pasta mods/). Ordem = prioridade, da menor para a maior (o ultimo vence). */
-struct ModEntry { std::string folder; std::wstring label, detail; bool enabled, visible; };   /* visible=false: pacotes de textura (Graphics > Textures) */
+struct ModEntry { std::string folder; std::wstring label, detail; bool enabled, visible; bool other_game = false; };   /* visible=false: pacotes de textura (Graphics > Textures); other_game: plugin.dll feito para outra versao do jogo (o lancador marca) */
+std::string mods_plugin_game_ids(const std::wstring &dll);   /* ids que o plugin.dll declara (tfmod_game_ids), lidos sem carregar o DLL; "" = nao deu para ler */
+bool mods_plugin_for_game(const std::wstring &dll, const std::string &game_id);   /* o plugin carrega com esta versao do jogo (na duvida: true) */
 std::vector<ModEntry> mods_list_dir(const std::wstring &root);
 void mods_dir_set_enabled(const std::wstring &root, const std::string &folder, bool on);
 void mods_dir_move(const std::wstring &root, const std::string &folder, int dir);   /* dir>0: sobe a prioridade; dir<0: desce */

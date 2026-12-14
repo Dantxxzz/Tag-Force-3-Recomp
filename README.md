@@ -22,7 +22,8 @@ Static recompilation of **Yu-Gi-Oh! GX Tag Force 3** (PSP, European release **UL
 Tested from start to finish of a story run with one partner: title, New Game / Continue, story mode (field, dialogue, events, hearts),
 story and free duels (including Field Spells and damage effects on the GPU), Free Mini Games (Survival Dodge Ball, Visitor from the Abyss),
 quiz, deck edit, shop and saves. Not tested yet: every partner's route, the reversi / throw / blackjack minigames. Network/ad-hoc modes are
-not supported. The behavior mods and the Enhanced Textures pack below were made for **Tag Force 1** and stay switched off in TF3.
+not supported. The behavior mods (the Mods zip of each release) and the Enhanced Textures pack below were made for **Tag Force 1**: the game
+does not load them in TF3, and the launcher shows them greyed out. No mod or texture pack for TF3 exists yet.
 
 **Fan translations (optional):** you may install a fan-translated copy of your disc instead of the original, for example the
 Brazilian Portuguese translation by Juninfs. It is the player's choice; nothing changes for the original disc. See [`docs/FAN_TRANSLATIONS.md`](docs/FAN_TRANSLATIONS.md).

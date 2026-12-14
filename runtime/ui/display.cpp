@@ -720,7 +720,8 @@ void display_present(void) {
     MSG msg; while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
     if (g_pending_pack) {
         g_pending_pack = false; const int to = gfx_option_get(GFXOPT_TEXTURE_PACK) ? 0 : 1;
-        gfx_option_set(GFXOPT_TEXTURE_PACK, to); display_notify(to ? "Textures: Enhanced" : "Textures: Original (PSP)");
+        if (to && gfx_option_choice_count(GFXOPT_TEXTURE_PACK) < 2) display_notify("Enhanced textures: Tag Force 1 only (none for this game yet)");
+        else { gfx_option_set(GFXOPT_TEXTURE_PACK, to); display_notify(to ? "Textures: Enhanced" : "Textures: Original (PSP)"); }
     }
     if (g_pending_fps) {
         g_pending_fps = false; const int to = (gfx_option_get(GFXOPT_FRAME_RATE) + 1) % 3;

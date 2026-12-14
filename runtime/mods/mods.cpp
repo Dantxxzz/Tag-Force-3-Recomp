@@ -14,6 +14,8 @@
 #include "util.h"
 #include <windows.h>
 #include <shellapi.h>
+#include <stddef.h>
+#include <string.h>
 #include <string>
 #include <vector>
 #include <map>
@@ -113,6 +115,44 @@ static Mod make_mod(const std::wstring &root, const std::string &folder) {
     m.label = to_wide(m.name);
     m.detail = to_wide(version.empty() ? "" : "v" + version); if (!author.empty()) m.detail += (m.detail.empty() ? L"" : L" \x00B7 ") + to_wide(author);
     return m;
+}
+/* Game ids a plugin.dll declares in its exported tfmod_game_ids (a const char * holding "ULES-00600,ULES-01183"), read from the file
+ * without loading it, so the launcher runs no plugin code. Same rule as plugins.cpp: no export means the European Tag Force 1 only.
+ * Returns "" when the file cannot be read as a 64-bit DLL (the caller then does not judge it). */
+std::string mods_plugin_game_ids(const std::wstring &dll) {
+    FILE *f = _wfopen(dll.c_str(), L"rb"); if (!f) return "";
+    std::vector<uint8_t> b; { uint8_t buf[65536]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0 && b.size() < (64u << 20)) b.insert(b.end(), buf, buf + n); }
+    fclose(f);
+    auto rd = [&](size_t off, void *out, size_t n) { if (off > b.size() || n > b.size() - off) return false; memcpy(out, b.data() + off, n); return true; };
+    IMAGE_DOS_HEADER dos; IMAGE_NT_HEADERS64 nt;
+    if (!rd(0, &dos, sizeof dos) || dos.e_magic != IMAGE_DOS_SIGNATURE || !rd((size_t)dos.e_lfanew, &nt, sizeof nt) || nt.Signature != IMAGE_NT_SIGNATURE ||
+        nt.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) return "";
+    const size_t sec0 = (size_t)dos.e_lfanew + offsetof(IMAGE_NT_HEADERS64, OptionalHeader) + nt.FileHeader.SizeOfOptionalHeader;
+    auto file_off = [&](uint64_t rva, size_t *off) {   /* RVA -> offset in the file, through the section table */
+        for (int i = 0; i < nt.FileHeader.NumberOfSections; i++) {
+            IMAGE_SECTION_HEADER s; if (!rd(sec0 + i * sizeof s, &s, sizeof s)) return false;
+            const uint64_t size = std::max<uint64_t>(s.SizeOfRawData, s.Misc.VirtualSize);
+            if (rva >= s.VirtualAddress && rva < s.VirtualAddress + size) { if (rva - s.VirtualAddress >= s.SizeOfRawData) return false; *off = (size_t)(s.PointerToRawData + (rva - s.VirtualAddress)); return true; }
+        }
+        return false;
+    };
+    const IMAGE_DATA_DIRECTORY &ed = nt.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    IMAGE_EXPORT_DIRECTORY ex; size_t o;
+    if (!ed.VirtualAddress || !file_off(ed.VirtualAddress, &o) || !rd(o, &ex, sizeof ex)) return "ULES-00600";
+    for (DWORD i = 0; i < ex.NumberOfNames; i++) {
+        DWORD name_rva; WORD ord; DWORD fn_rva; size_t on, oo, of, os;
+        if (!file_off(ex.AddressOfNames + i * 4ull, &on) || !rd(on, &name_rva, 4) || !file_off(name_rva, &os)) continue;
+        const char *nm = (const char *)b.data() + os; if (strnlen(nm, b.size() - os) != 14 || memcmp(nm, "tfmod_game_ids", 14)) continue;
+        if (!file_off(ex.AddressOfNameOrdinals + i * 2ull, &oo) || !rd(oo, &ord, 2) || !file_off(ex.AddressOfFunctions + ord * 4ull, &of) || !rd(of, &fn_rva, 4)) return "";
+        uint64_t va; size_t ov, oz;   /* the variable holds the string's address for the preferred image base */
+        if (!file_off(fn_rva, &ov) || !rd(ov, &va, 8) || va < nt.OptionalHeader.ImageBase || !file_off(va - nt.OptionalHeader.ImageBase, &oz)) return "";
+        return std::string((const char *)b.data() + oz, strnlen((const char *)b.data() + oz, std::min<size_t>(b.size() - oz, 256)));
+    }
+    return "ULES-00600";
+}
+bool mods_plugin_for_game(const std::wstring &dll, const std::string &game_id) {
+    const std::string ids = mods_plugin_game_ids(dll);
+    return ids.empty() || ("," + ids + ",").find("," + game_id + ",") != std::string::npos;
 }
 /* API do lancador (nao precisa de mods_init): lista, liga/desliga e reordena direto na pasta */
 std::vector<ModEntry> mods_list_dir(const std::wstring &root) {

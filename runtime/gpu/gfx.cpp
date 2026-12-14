@@ -214,9 +214,14 @@ int &stored(int option, int &scratch) {   /* the int field of g_gfx behind an op
 }
 }  // namespace
 
-const char *gfx_option_help(int option) { return option >= 0 && option < GFXOPT_COUNT ? kOptions[option].help : ""; }
+/* The Enhanced Textures package exists only for the European Tag Force 1: with another game the option stays on Original and says why. */
+bool gfx_texture_pack_available() { return game_id_built() == "ULES-00600"; }
+const char *gfx_option_help(int option) {
+    if (option == GFXOPT_TEXTURE_PACK && !gfx_texture_pack_available()) return "Tag Force 1 only: no Enhanced package for this game yet.";
+    return option >= 0 && option < GFXOPT_COUNT ? kOptions[option].help : "";
+}
 const char *gfx_option_label(int option) { return option >= 0 && option < GFXOPT_COUNT ? kOptions[option].label : ""; }
-int gfx_option_choice_count(int option) { return option >= 0 && option < GFXOPT_COUNT ? kOptions[option].count : 0; }
+int gfx_option_choice_count(int option) { return option == GFXOPT_TEXTURE_PACK && !gfx_texture_pack_available() ? 1 : option >= 0 && option < GFXOPT_COUNT ? kOptions[option].count : 0; }
 const char *gfx_option_choice_name(int option, int choice) {
     if (option < 0 || option >= GFXOPT_COUNT || choice < 0 || choice >= kOptions[option].count) return "";
     return kOptions[option].names[choice];
@@ -252,7 +257,7 @@ int gfx_option_get(int option) {
     return 0;
 }
 void gfx_option_set(int option, int choice) {
-    if (option < 0 || option >= GFXOPT_COUNT || choice < 0 || choice >= kOptions[option].count || choice == gfx_option_get(option)) return;
+    if (option < 0 || option >= GFXOPT_COUNT || choice < 0 || choice >= gfx_option_choice_count(option) || choice == gfx_option_get(option)) return;
     const OptionInfo &o = kOptions[option];
     const int value = o.values ? o.values[choice] : choice;
     switch (option) {

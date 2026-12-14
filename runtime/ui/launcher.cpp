@@ -86,8 +86,8 @@ static const COLORREF C_BG = dark::BG, C_CARD = dark::CARD, C_LINE = dark::LINE,
 /* pagina Mods: lista na ordem de prioridade (topo = vence), liga/desliga e sobe/desce; grava mods/disabled e mods/load_order.txt */
 static std::vector<ModEntry> g_modlist; static int g_modscroll;   /* g_modlist: so os visiveis, da menor para a maior prioridade */
 static std::wstring mods_dir() { return exe_dir() + L"mods"; }
-static void mods_reload() { g_modlist.clear(); for (auto &e : mods_list_dir(mods_dir())) if (e.visible) g_modlist.push_back(e); }
-static void mods_all(bool on) { for (auto &e : g_modlist) mods_dir_set_enabled(mods_dir(), e.folder, on); mods_reload(); }
+static void mods_reload();
+static void mods_all(bool on) { for (auto &e : g_modlist) if (!on || !e.other_game) mods_dir_set_enabled(mods_dir(), e.folder, on); mods_reload(); }
 static bool file_exists(const std::wstring &p); static bool dir_exists(const std::wstring &p);
 /* Cheats page: cheats.ini next to the exe (cheats.cpp reads it at start; the master switch is its "enabled" key) */
 struct CheatOpt { const wchar_t *label, *hint; int count; const wchar_t *const *names; };
@@ -109,6 +109,19 @@ static HWND g_csel[N_CHEAT]; static int g_cc[N_CHEAT] = {1, 0, 1, 0, 0, 0, 0, 0}
  * cheats patch Tag Force 1 code by address, so here they are greyed out and say so (player issue "Cheats are not working", GitHub #2). */
 static std::wstring g_data;                 /* pasta jogo/ (declared early for cheat_tf1_only) */
 static bool cheat_tf1_only(int i) { return (i >= 1 && i <= 4) || i >= 6 ? g_data.find(L"ULES01183") != std::wstring::npos : false; }
+/* The Enhanced Textures package (and the card style that comes with it) exists only for Tag Force 1: in Tag Force 3 the option is greyed out. */
+static bool tex_tf1_only(int i) { return (i == 3 || i == 4) && g_data.find(L"ULES01183") != std::wstring::npos; }
+/* Behavior mods hook one version of the game by address: a plugin.dll made for another version is listed greyed out and cannot be switched on
+ * (the game would skip it anyway, see plugins.cpp). Judged against the installed game; nothing is marked before an install. */
+static void mods_reload() {
+    g_modlist.clear(); std::string gid = g_data.empty() ? std::string() : game_id_dir(g_data);
+    for (auto &e : mods_list_dir(mods_dir())) {
+        if (!e.visible) continue;
+        const std::wstring dll = mods_dir() + L"\\" + std::wstring(e.folder.begin(), e.folder.end()) + L"\\plugin.dll";
+        if (!gid.empty() && GetFileAttributesW(dll.c_str()) != INVALID_FILE_ATTRIBUTES && !mods_plugin_for_game(dll, gid)) e.other_game = true;
+        g_modlist.push_back(e);
+    }
+}
 std::wstring cheats_ini_path(void);   /* cheats.cpp */
 static bool cheat_read(const std::wstring &path) {
     FILE *f = _wfopen(path.c_str(), L"r"); if (!f) return false;
@@ -295,7 +308,7 @@ static void refresh() {
     EnableWindow(g_play, !busy && !run && (g_installed || iso_ok())); EnableWindow(g_bpick, !busy && !run); EnableWindow(g_bmodall, !busy && !run);
     { bool any = false; for (auto &e : g_modlist) any |= e.enabled; SetWindowTextW(g_bmodall, any ? L"Disable all mods" : L"Enable all mods"); }
     EnableWindow(g_bstop, run); for (int i = 0; i < N_CHEAT; i++) EnableWindow(g_csel[i], !run && (i == 0 || g_cc[0]) && !cheat_tf1_only(i));
-    for (int i = 0; i < N_OPT; i++) EnableWindow(g_sel[i], !run); for (int k = 0; k < NQ; k++) EnableWindow(g_qsel[k], !run);
+    for (int i = 0; i < N_OPT; i++) EnableWindow(g_sel[i], !run && !tex_tf1_only(i)); for (int k = 0; k < NQ; k++) EnableWindow(g_qsel[k], !run);
     SetWindowTextW(g_play, run ? L"PLAYING..." : g_installed ? L"PLAY" : L"INSTALL AND PLAY"); SetWindowTextW(g_bpick, g_installed ? L"Reinstall from ISO..." : L"Select ISO...");
     apply_page();
     InvalidateRect(g_wnd, nullptr, FALSE);
@@ -517,6 +530,7 @@ static bool mod_has_edit(const ModEntry &e) { return e.enabled && e.folder == "S
 static void mod_click(int x, int y) {
     int part = 0, k = mod_hit(x, y, &part); if (k < 0 || game_running() || g_installing) return;
     const int n = (int)g_modlist.size(); const std::string folder = g_modlist[n - 1 - k].folder;
+    if (part == 0 && g_modlist[n - 1 - k].other_game && !g_modlist[n - 1 - k].enabled) return;   /* made for another game version: it would not load */
     if (part == 3) { story_lp_edit(); refresh(); return; }
     if (part == 0) { const bool turning_on = !g_modlist[n - 1 - k].enabled; mods_dir_set_enabled(mods_dir(), folder, turning_on); if (turning_on && folder == "StoryLP") { mods_reload(); refresh(); story_lp_edit(); } }
     else if ((part == 1 && k > 0) || (part == 2 && k < n - 1)) mods_dir_move(mods_dir(), folder, part == 1 ? 1 : -1);
@@ -545,6 +559,7 @@ static void draw_mods_page(HDC dc, int cx, int cw) {
             text(dc, g_fBtn, lock ? dark::OFF_TXT : C_ACC, b, L"Edit", DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         }
         std::wstring d = e.detail.empty() ? std::wstring(e.enabled ? L"On" : L"Off") : e.detail + (e.enabled ? L"" : L"  \x00B7  off");
+        if (e.other_game) d = g_data.find(L"ULES01183") != std::wstring::npos ? L"Tag Force 1 only: not available in Tag Force 3 yet (the game does not load it)." : L"Made for another version of the game: the game does not load it.";
         if (ed) { wchar_t lp[48]; swprintf(lp, 48, L"  \x00B7  Story LP: %d", story_lp_read()); d += lp; }
         text(dc, g_fSmall, C_DIM, RECT{nr.left, r.top + S(28), nr.right, r.bottom - S(4)}, d.c_str(), DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
         for (int p = 1; p <= 2; p++) {
@@ -666,7 +681,7 @@ static void paint(HWND h) {
         for (int i = 0; i < N_OPT; i++) {
             int y = opt_row_y(i);
             text(dc, g_fText, C_TXT, RECT{cx, y, cx + cw - S(300), y + S(24)}, kOpts[i].label);
-            text(dc, g_fSmall, C_DIM, RECT{cx, y + S(24), cx + cw - S(290), y + S(44)}, kOpts[i].hint, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+            text(dc, g_fSmall, C_DIM, RECT{cx, y + S(24), cx + cw - S(290), y + S(44)}, tex_tf1_only(i) ? L"Tag Force 1 only: the Enhanced Textures package has no Tag Force 3 version yet." : kOpts[i].hint, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
             if (i == OPT_TEX) {   /* where the Enhanced textures live; Browse opens that folder */
                 int py = y + S(50);
                 text(dc, g_fSmall, C_DIM, RECT{cx, py, cx + cw - S(290), py + S(34)}, (exe_dir() + L"mods\\EnhancedTextures").c_str(), DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_PATH_ELLIPSIS);
