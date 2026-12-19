@@ -49,6 +49,22 @@ static std::string modules_fp(const std::string &id, const std::wstring &data) {
     fprintf(stderr, "[prepare] modulos de codigo diferentes do disco original (%s): disco modificado, ex.: traducao de fas\n", s);
     return std::string("|mod ") + s;
 }
+/* Translated text with the original code: the disc has a translated title_menu_e.ehp, BOOT.BIN is the original one and EBOOT.BIN is still encrypted,
+ * so any code changes the patch made are out of reach (or there are none). The text tables live in the code: the game then crashes on the first
+ * button press of the language screen (BOOT 0886b37c, GitHub #7). One log line always says which code file the disc offers. */
+bool disc_text_code_mismatch(const std::string &id, const std::wstring &data) {
+    if (id != "ULES-01183" || data.empty()) return false;
+    std::wstring root = data; if (root.back() != L'\\' && root.back() != L'/') root += L'\\'; root += L"PSP_GAME\\";
+    auto fp = [&](const wchar_t *rel) { uint64_t h = 14695981039346656037ull; return fnv_file(h, root + rel) ? h : 0ull; };
+    char m[4] = {}; if (FILE *f = _wfopen((root + L"SYSDIR\\EBOOT.BIN").c_str(), L"rb")) { if (fread(m, 1, 4, f) != 4) m[0] = 0; fclose(f); }
+    const bool open_eboot = !memcmp(m, "\x7f" "ELF", 4);
+    const uint64_t boot = fp(L"SYSDIR\\BOOT.BIN"), eboot = fp(L"SYSDIR\\EBOOT.BIN"), text = fp(L"USRDIR\\title_menu\\title_menu_e.ehp");
+    const bool boot_stock = boot == 0x0cbb2f241d085b1bull, eboot_stock = eboot == 0x7a7bca8a015fc43dull, text_stock = text == 0x00bafc113bb33d9eull;
+    const bool bad = !open_eboot && boot_stock && text && !text_stock;
+    fprintf(stderr, "[disco] EBOOT %s%s, BOOT %s, textos %s%s\n", open_eboot ? "aberto" : "criptografado", eboot_stock ? " original" : " modificado",
+            boot_stock ? "original" : "modificado", text_stock ? "originais" : "modificados", bad ? ": textos traduzidos com o codigo original" : "");
+    return bad;
+}
 /* the stamp ties the generated code to the translator that wrote it (tools/translator_version.txt), to the game version and to modified code modules */
 static std::string stamp_want(const std::string &id, const std::wstring &data) { return read_text(exe_dir() + L"tools\\translator_version.txt") + "|" + (id.empty() ? "ULES-00600" : id) + modules_fp(id, data); }
 bool code_ready(const std::string &id, const std::wstring &data) {

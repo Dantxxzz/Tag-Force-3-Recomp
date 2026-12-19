@@ -172,6 +172,10 @@ void diag_init(void) {
     g_console = GetStdHandle(STD_ERROR_HANDLE);
     /* executavel de janela aberto por duplo clique: sem handles padrao o stderr do CRT fica invalido e nada chegava ao log (sessoes vazias) */
     if (!g_console || g_console == INVALID_HANDLE_VALUE) g_console = INVALID_HANDLE_VALUE;
+    /* Our own copy of the handle: the _dup2 below closes fd 2 and, with it, the original handle. Windows may give that number to the pipe's own
+     * write end, and then the tee fed its output back to itself: scrambled, repeating log, and the game froze once the pipe was full
+     * (seen on Windows 10 started from RecompLauncher, which passes a stderr). */
+    else if (!DuplicateHandle(GetCurrentProcess(), g_console, GetCurrentProcess(), &g_console, 0, FALSE, DUPLICATE_SAME_ACCESS)) g_console = INVALID_HANDLE_VALUE;
     if (_fileno(stderr) < 0) freopen("NUL", "wb", stderr);   /* aplicativo de janela: o CRT deixa stderr/stdout sem descritor (fileno -2) */
     if (_fileno(stdout) < 0) freopen("NUL", "wb", stdout);
     HANDLE rd, wr;

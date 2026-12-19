@@ -29,3 +29,6 @@ What to know before choosing it:
 
 Other fan translations of ULES-01183 that patch the disc in the same way (text files plus an unencrypted `EBOOT.BIN`) should also
 work, but only the PT-BR one above has been tested.
+
+**An encrypted `EBOOT.BIN` does not work.** The recomp cannot read changes inside an encrypted `EBOOT.BIN`, so it would run the original
+code with the translated text and crash on the language screen. The game warns before starting when it finds such a disc.

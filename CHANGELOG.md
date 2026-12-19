@@ -4,6 +4,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [S
 
 ## [Unreleased]
 
+## [0.8.13] - 2026-12-19
+
+### Fixed
+- The session log could feed its own output back to itself when the game was started by a program that passes it an error output, such as
+  RecompLauncher (seen in logs from Windows 10). The log came out scrambled and repeated, and the game could freeze once the pipe behind
+  it was full. This is the likely cause of a report of freezes in duels and in the deck editor.
+
+### Added
+- A warning before the game starts when the installed disc has translated text but the original or an encrypted game code. That mix
+  crashes on the language screen (same crash as GitHub issue #7). The log now says which code file the disc has.
+
 ## [0.8.12] - 2026-12-14
 
 ### Fixed

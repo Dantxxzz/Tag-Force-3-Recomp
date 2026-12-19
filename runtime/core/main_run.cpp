@@ -133,6 +133,14 @@ started:
         std::string id = game_id_dir(data);
         if (id.empty() || !iso_open_folder(data.c_str())) { tf_msgbox(nullptr, L"The game is not installed yet. Start the program without arguments and pick your ISO.", L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; }
         game_id_set_built(id);
+        if (disc_text_code_mismatch(id, data)) {
+            const char *a = getenv("TF_CONFIRM_AUTO");   /* automatic tests: 1 = start anyway, 0 = quit, no window */
+            const bool go = a ? atoi(a) != 0 : tf_msgbox(nullptr, L"This copy of the game has translated text, but its game code is the original one or is still encrypted (EBOOT.BIN). "
+                L"The text does not match the code, and the game will probably crash on the language screen.\n\n"
+                L"To fix it, install your original European ISO (ULES-01183), or a translation that comes with an unencrypted EBOOT.BIN. "
+                L"See docs/FAN_TRANSLATIONS.md.\n\nStart anyway?", L"Tag Force 3 Recomp", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+            if (!go) { diag_flush(); return 0; }
+        }
         if (!code_ready(id, data)) { std::wstring err; if (!code_prepare(id, data, [](double, const wchar_t *m, void *) { fprintf(stderr, "[prepare] %ls\n", m); }, nullptr, &err)) { tf_msgbox(nullptr, err.c_str(), L"Tag Force 3 Recomp", MB_ICONERROR); diag_flush(); return 1; } }
     }
     if (!acquire_save_lock()) { diag_flush(); return 1; }
